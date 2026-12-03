@@ -115,6 +115,20 @@ type ClientUnderTest struct {
 	// Run is a command run once per attempt; {url} is the hostile MCP URL.
 	Run  string        `yaml:"run"`
 	Wait time.Duration `yaml:"wait"`
+	// RFC9207 says the client implements RFC 9207, so MB-13 applies to a
+	// web client too. MCP clients are bound by it regardless.
+	RFC9207 bool `yaml:"rfc9207"`
+	// Downstream is a client of the client under test, for a client that is
+	// itself an AS (dex). MB-17 reads the UserInfo values from the ID Token
+	// it gets.
+	Downstream *Downstream `yaml:"downstream"`
+}
+
+type Downstream struct {
+	TokenURL    string `yaml:"token_url"`
+	ID          string `yaml:"id"`
+	Secret      string `yaml:"secret"`
+	RedirectURI string `yaml:"redirect_uri"`
 }
 
 type PDP struct {

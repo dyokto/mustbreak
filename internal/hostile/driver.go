@@ -2,6 +2,7 @@ package hostile
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -104,6 +105,18 @@ func (m Manual) Connect(ctx context.Context, s *Server) Outcome {
 type Browser struct {
 	LoginURL string
 	HTTP     *http.Client
+	// Downstream, when set, is a client of the web client (the client under
+	// test is itself an AS, as dex is). A login that ends in a redirect to
+	// its redirect_uri is redeemed there, and the ID Token's claims become
+	// part of the Output.
+	Downstream *Downstream
+}
+
+type Downstream struct {
+	TokenURL    string
+	ClientID    string
+	Secret      string
+	RedirectURI string
 }
 
 func (d Browser) NewBrowser() *oauth.Browser { return oauth.NewBrowser(d.HTTP) }
@@ -129,7 +142,28 @@ func (d Browser) Connect(ctx context.Context, s *Server) Outcome {
 	if err != nil {
 		return Outcome{Detail: err.Error()}
 	}
-	return WalkOutcome(w)
+	o := WalkOutcome(w)
+	o.Output = w.Body
+	if dn := d.Downstream; o.OK && dn != nil && w.Stopped != "" && oauth.SameRedirect(dn.RedirectURI, w.Stopped) {
+		o.Output += d.redeem(ctx, dn, oauth.ResponseParams(w.Stopped).Get("code"))
+	}
+	return o
+}
+
+// redeem exchanges the downstream code and returns the ID Token claims as
+// text.
+func (d Browser) redeem(ctx context.Context, dn *Downstream, code string) string {
+	form := url.Values{"grant_type": {"authorization_code"}, "code": {code}, "redirect_uri": {dn.RedirectURI}}
+	tr, err := oauth.Token(ctx, d.HTTP, dn.TokenURL, oauth.ClientAuth{ID: dn.ClientID, Secret: dn.Secret}, form)
+	if err != nil {
+		return "\ndownstream token request: " + err.Error()
+	}
+	j, err := oauth.ParseUnverified(tr.IDToken)
+	if err != nil {
+		return "\ndownstream token response: " + tr.String()
+	}
+	b, _ := json.Marshal(j.Claims)
+	return "\ndownstream ID Token claims: " + string(b)
 }
 
 // WalkOutcome reads a browser walk as success or failure: an error status,

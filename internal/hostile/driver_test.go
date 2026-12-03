@@ -2,10 +2,14 @@ package hostile
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/kanywst/mustbreak/internal/listen"
+	"github.com/kanywst/mustbreak/internal/oauth"
 )
 
 // A command that leaves a child behind must still end at its timeout.
@@ -23,6 +27,44 @@ func TestCommandKillsTheGroup(t *testing.T) {
 	}
 	o = Command{Line: "echo hello {url}"}.Connect(context.Background(), s)
 	if !o.OK || o.Output != "hello "+s.MCPURL()+"\n" {
+		t.Fatalf("%+v", o)
+	}
+}
+
+// A web client that is itself an AS sends the browser on to its own client;
+// the driver redeems that code and shows the ID Token claims.
+func TestBrowserDownstream(t *testing.T) {
+	l, err := listen.Start("127.0.0.1:0", false, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = l.Close() }()
+	s := New(l)
+	signer := oauth.NewSigner()
+	mux := http.NewServeMux()
+	mux.HandleFunc("/login", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "https://downstream.example/cb?code=c1&state=x", http.StatusFound)
+	})
+	mux.HandleFunc("/token", func(w http.ResponseWriter, r *http.Request) {
+		_ = r.ParseForm()
+		if id, sec, _ := r.BasicAuth(); id != "d" || sec != "s" || r.PostForm.Get("code") != "c1" {
+			http.Error(w, "no", http.StatusBadRequest)
+			return
+		}
+		idt, _ := signer.Sign("", map[string]any{"email": "mb-mallory-x@mustbreak.invalid"})
+		listen.JSON(w, 200, map[string]any{"access_token": "a", "id_token": idt})
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	d := Browser{
+		LoginURL: srv.URL + "/login",
+		HTTP:     &http.Client{CheckRedirect: oauth.NoRedirect},
+		Downstream: &Downstream{
+			TokenURL: srv.URL + "/token", ClientID: "d", Secret: "s", RedirectURI: "https://downstream.example/cb",
+		},
+	}
+	o := d.Connect(context.Background(), s)
+	if !o.OK || !strings.Contains(o.Output, "mb-mallory-x@mustbreak.invalid") {
 		t.Fatalf("%+v", o)
 	}
 }

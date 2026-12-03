@@ -303,7 +303,11 @@ func setup(role check.Role, p *profile.Profile, fl flags, errw io.Writer) (*chec
 		}
 		switch {
 		case p.Client.LoginURL != "":
-			t.Driver = hostile.Browser{LoginURL: p.Client.LoginURL, HTTP: hc}
+			b := hostile.Browser{LoginURL: p.Client.LoginURL, HTTP: hc}
+			if dn := p.Client.Downstream; dn != nil {
+				b.Downstream = &hostile.Downstream{TokenURL: dn.TokenURL, ClientID: dn.ID, Secret: dn.Secret, RedirectURI: dn.RedirectURI}
+			}
+			t.Driver = b
 		case p.Client.Run != "":
 			t.Driver = hostile.Command{Line: p.Client.Run, Timeout: fl.runLimit, Log: logWriter(fl.verbose, errw)}
 		default:

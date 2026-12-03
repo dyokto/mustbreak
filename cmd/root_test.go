@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/kanywst/mustbreak/internal/fixture"
+	"github.com/dyokto/mustbreak/internal/fixture"
 )
 
 func execute(args ...string) (string, error) {

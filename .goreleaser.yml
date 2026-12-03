@@ -20,7 +20,7 @@ builds:
       - CGO_ENABLED=0
     ldflags:
       - -s -w
-      - -X github.com/kanywst/mustbreak/cmd.version={{ .Version }}
+      - -X github.com/dyokto/mustbreak/cmd.version={{ .Version }}
 
 archives:
   - formats:
@@ -50,7 +50,7 @@ homebrew_casks:
           run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ "{{" }}staged_path{{ "}}" }}/mustbreak"]
         end
       end
-    homepage: "https://github.com/kanywst/mustbreak"
+    homepage: "https://github.com/dyokto/mustbreak"
     description: "Negative tests for OAuth, MCP authorization, ID-JAG and AuthZEN implementations"
     repository:
       owner: kanywst
@@ -81,7 +81,7 @@ signs:
 nfpms:
   - maintainer: kanywst
     description: "Negative tests for OAuth, MCP authorization, ID-JAG and AuthZEN implementations"
-    homepage: https://github.com/kanywst/mustbreak
+    homepage: https://github.com/dyokto/mustbreak
     license: Apache-2.0
     formats:
       - deb

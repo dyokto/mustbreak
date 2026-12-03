@@ -9,7 +9,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/kanywst/mustbreak/internal/oauth"
+	"github.com/dyokto/mustbreak/internal/oauth"
 )
 
 // IDJAGVuln switches off one refusal each.

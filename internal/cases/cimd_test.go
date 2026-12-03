@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/kanywst/mustbreak/internal/check"
-	"github.com/kanywst/mustbreak/internal/fixture"
+	"github.com/dyokto/mustbreak/internal/check"
+	"github.com/dyokto/mustbreak/internal/fixture"
 )
 
 // cimdTarget runs the fixture AS with CIMD and mustbreak's listener over

@@ -2,7 +2,7 @@
 
 ## Reporting a vulnerability
 
-Report vulnerabilities in mustbreak itself through [GitHub private vulnerability reporting](https://github.com/kanywst/mustbreak/security/advisories/new). Please do not open a public issue for anything exploitable.
+Report vulnerabilities in mustbreak itself through [GitHub private vulnerability reporting](https://github.com/dyokto/mustbreak/security/advisories/new). Please do not open a public issue for anything exploitable.
 
 Expect an acknowledgement within 7 days. Confirmed issues are fixed in the next patch release, and the advisory is published once that release is out.
 

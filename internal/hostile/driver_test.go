@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/kanywst/mustbreak/internal/listen"
-	"github.com/kanywst/mustbreak/internal/oauth"
+	"github.com/dyokto/mustbreak/internal/listen"
+	"github.com/dyokto/mustbreak/internal/oauth"
 )
 
 // A command that leaves a child behind must still end at its timeout.

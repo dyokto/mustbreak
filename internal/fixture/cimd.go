@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/kanywst/mustbreak/internal/listen"
+	"github.com/dyokto/mustbreak/internal/listen"
 )
 
 // cimdMaxBytes is the size CIMD §10.11 recommends as the most to read.

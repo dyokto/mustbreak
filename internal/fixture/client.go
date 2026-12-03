@@ -12,8 +12,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/kanywst/mustbreak/internal/hostile"
-	"github.com/kanywst/mustbreak/internal/oauth"
+	"github.com/dyokto/mustbreak/internal/hostile"
+	"github.com/dyokto/mustbreak/internal/oauth"
 )
 
 // ClientVuln switches off one client-side check each.

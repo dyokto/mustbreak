@@ -34,12 +34,12 @@ runs:
         esac
         tag=$VERSION
         if [ "$tag" = latest ]; then
-          tag=$(gh release view -R kanywst/mustbreak --json tagName --jq .tagName)
+          tag=$(gh release view -R dyokto/mustbreak --json tagName --jq .tagName)
         fi
         v=${tag#v}
         dir="$RUNNER_TEMP/mustbreak"
         mkdir -p "$dir"
-        gh release download "$tag" -R kanywst/mustbreak -D "$dir" --clobber \
+        gh release download "$tag" -R dyokto/mustbreak -D "$dir" --clobber \
           -p "mustbreak-$v-$os-$arch.tar.gz" -p "mustbreak-$v-checksums.txt"
         cd "$dir"
         grep " mustbreak-$v-$os-$arch.tar.gz\$" "mustbreak-$v-checksums.txt" | shasum -a 256 -c -

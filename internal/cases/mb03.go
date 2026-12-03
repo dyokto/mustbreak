@@ -3,8 +3,8 @@ package cases
 import (
 	"context"
 
-	"github.com/kanywst/mustbreak/internal/check"
-	"github.com/kanywst/mustbreak/internal/oauth"
+	"github.com/dyokto/mustbreak/internal/check"
+	"github.com/dyokto/mustbreak/internal/oauth"
 )
 
 var mb03 = check.Case{

@@ -15,13 +15,13 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/kanywst/mustbreak/internal/cases"
-	"github.com/kanywst/mustbreak/internal/check"
-	"github.com/kanywst/mustbreak/internal/hostile"
-	"github.com/kanywst/mustbreak/internal/listen"
-	"github.com/kanywst/mustbreak/internal/oauth"
-	"github.com/kanywst/mustbreak/internal/profile"
-	"github.com/kanywst/mustbreak/internal/report"
+	"github.com/dyokto/mustbreak/internal/cases"
+	"github.com/dyokto/mustbreak/internal/check"
+	"github.com/dyokto/mustbreak/internal/hostile"
+	"github.com/dyokto/mustbreak/internal/listen"
+	"github.com/dyokto/mustbreak/internal/oauth"
+	"github.com/dyokto/mustbreak/internal/profile"
+	"github.com/dyokto/mustbreak/internal/report"
 )
 
 var version = "dev"

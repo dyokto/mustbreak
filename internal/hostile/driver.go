@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/kanywst/mustbreak/internal/oauth"
+	"github.com/dyokto/mustbreak/internal/oauth"
 )
 
 // Outcome is how one connection attempt by the client under test ended.

@@ -4,11 +4,11 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/kanywst/mustbreak/internal/check"
-	"github.com/kanywst/mustbreak/internal/fixture"
-	"github.com/kanywst/mustbreak/internal/hostile"
-	"github.com/kanywst/mustbreak/internal/listen"
-	"github.com/kanywst/mustbreak/internal/profile"
+	"github.com/dyokto/mustbreak/internal/check"
+	"github.com/dyokto/mustbreak/internal/fixture"
+	"github.com/dyokto/mustbreak/internal/hostile"
+	"github.com/dyokto/mustbreak/internal/listen"
+	"github.com/dyokto/mustbreak/internal/profile"
 )
 
 // clientTarget starts the hostile server and drives it with the in-process

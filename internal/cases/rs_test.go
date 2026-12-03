@@ -3,8 +3,8 @@ package cases
 import (
 	"testing"
 
-	"github.com/kanywst/mustbreak/internal/fixture"
-	"github.com/kanywst/mustbreak/internal/profile"
+	"github.com/dyokto/mustbreak/internal/fixture"
+	"github.com/dyokto/mustbreak/internal/profile"
 )
 
 // rsFixture starts the token AS and an RS with v, and a profile for them.

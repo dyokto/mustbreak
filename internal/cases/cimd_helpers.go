@@ -4,10 +4,10 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/kanywst/mustbreak/internal/check"
-	"github.com/kanywst/mustbreak/internal/listen"
-	"github.com/kanywst/mustbreak/internal/oauth"
-	"github.com/kanywst/mustbreak/internal/profile"
+	"github.com/dyokto/mustbreak/internal/check"
+	"github.com/dyokto/mustbreak/internal/listen"
+	"github.com/dyokto/mustbreak/internal/oauth"
+	"github.com/dyokto/mustbreak/internal/profile"
 )
 
 // cimdSetup checks the AS advertises CIMD and that mustbreak's listener is

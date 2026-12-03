@@ -1,6 +1,6 @@
 # mustbreak
 
-[![CI](https://github.com/kanywst/mustbreak/actions/workflows/ci.yml/badge.svg)](https://github.com/kanywst/mustbreak/actions/workflows/ci.yml)
+[![CI](https://github.com/dyokto/mustbreak/actions/workflows/ci.yml/badge.svg)](https://github.com/dyokto/mustbreak/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
 Negative tests for OAuth, MCP authorization, ID-JAG and AuthZEN implementations. Each case sends the request an attacker would send and checks that the target refuses it the way the spec says it must.
@@ -14,10 +14,12 @@ brew install kanywst/tap/mustbreak
 ```
 
 ```bash
-go install github.com/kanywst/mustbreak@latest
+go install github.com/dyokto/mustbreak@latest
 ```
 
-Prebuilt binaries for macOS and Linux are on the [releases page](https://github.com/kanywst/mustbreak/releases), with SBOMs, cosign signatures and build provenance (`gh attestation verify <file> -R kanywst/mustbreak`).
+Prebuilt binaries for macOS and Linux are on the [releases page](https://github.com/dyokto/mustbreak/releases), with SBOMs, cosign signatures and build provenance (`gh attestation verify <file> -R dyokto/mustbreak`).
+
+mustbreak moved from `kanywst/mustbreak` to `dyokto/mustbreak` on 2026-12-03. Releases up to v0.1.1 use the module path `github.com/kanywst/mustbreak` and verify with `-R kanywst/mustbreak`.
 
 ## Use
 
@@ -78,7 +80,7 @@ pdp: { url: https://pdp.example, subject: { type: user, id: alice }, resource: {
 ### GitHub Action
 
 ```yaml
-- uses: kanywst/mustbreak@v0.1.1
+- uses: dyokto/mustbreak@v0.1.1
   with:
     version: v0.1.1
     args: as --profile .github/mustbreak.yaml --fail-on must

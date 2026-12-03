@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"github.com/kanywst/mustbreak/internal/check"
+	"github.com/dyokto/mustbreak/internal/check"
 )
 
 var mb09 = check.Case{

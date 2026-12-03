@@ -1,26 +1,30 @@
 # mustbreak
 
-Negative tests for OAuth, MCP authorization and ID-JAG implementations. Each case sends the request an attacker would send and checks that the target refuses it the way the spec says it must.
+[![CI](https://github.com/kanywst/mustbreak/actions/workflows/ci.yml/badge.svg)](https://github.com/kanywst/mustbreak/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+
+Negative tests for OAuth, MCP authorization, ID-JAG and AuthZEN implementations. Each case sends the request an attacker would send and checks that the target refuses it the way the spec says it must.
 
 Conformance suites check that an implementation does what the spec describes. `mustbreak` only checks what happens when someone sends what the spec forbids: a Client ID Metadata Document URL that resolves to a private address, an ID-JAG addressed to another authorization server, a token minted for a different resource.
 
-## Status
+## Install
 
-Design only. There is no code yet. This README fixes the language, the CLI and the first 20 cases. The first five cases are planned to run in CI against one implementation by the end of 2026, and v0.1.0 by 2027-01-31.
+```bash
+go install github.com/kanywst/mustbreak@latest
+```
 
-## Language
+Prebuilt binaries for macOS and Linux are on the [releases page](https://github.com/kanywst/mustbreak/releases), with SBOMs, cosign signatures and build provenance (`gh attestation verify <file> -R kanywst/mustbreak`).
 
-Go, one static binary. It ships as a CLI and, from v0.1.0, as a GitHub Action.
-
-## CLI
+## Use
 
 The target's role picks the subcommand. Some cases attack a server directly; others need `mustbreak` to play a hostile server and wait for the client under test to connect.
 
 ```bash
 mustbreak list                                  # every case, its role and spec level
-mustbreak as  --issuer https://as.example       # authorization server
-mustbreak rs  --resource https://mcp.example/mcp --issuer https://as.example
-mustbreak client --listen 127.0.0.1:8443        # serve a hostile RS / AS / OP, then point the client at it
+mustbreak as  --issuer https://as.example --profile as.yaml
+mustbreak rs  --resource https://mcp.example/mcp --profile rs.yaml
+mustbreak client --run 'my-client connect {url}'      # an MCP client, once per attempt
+mustbreak client --login-url 'https://app.example/login'   # a web client; mustbreak is the browser
 mustbreak pdp --url https://pdp.example         # AuthZEN PDP
 ```
 
@@ -28,12 +32,49 @@ Common flags:
 
 ```bash
 --case MB-05,MB-07     # run only these
---profile dex.yaml     # target-specific setup: test client, test user, how to get a code or token
---json                 # machine-readable result
---fail-on must         # exit 2 if any MUST-level case fails (must | should | any)
+--profile dex.yaml     # target-specific setup: test clients, how to get a code or token
+--json                 # machine-readable result (schema mustbreak.results/v1)
+--fail-on must         # exit 2 if a MUST-level case fails or cannot run (must | should | any)
+-v                     # print the evidence for every case
 ```
 
-Each case reports `pass`, `fail`, `skip` (the target does not support the feature) or `error` (the case could not run). A case decides from what the target sends back, or from what `mustbreak`'s own listeners receive.
+Each case reports `pass`, `fail`, `skip` (the target does not support the feature, or the profile does not give what the case needs) or `error` (the case could not run). A case decides from what the target sends back, or from what `mustbreak`'s own listeners receive. Where a pass could come from a broken setup, the case first runs an honest attempt (the right `code_verifier`, a valid token, honest metadata) and reports `error` if that does not work.
+
+### Profile
+
+A profile tells `mustbreak` how to drive the target. Only what the selected cases need has to be there. [e2e/dex-as.yaml](e2e/dex-as.yaml) is a working one for dex.
+
+```yaml
+issuer: http://127.0.0.1:5556/dex
+public_client:       { id: mb-public, redirect_uri: https://client.example/callback }
+confidential_client: { id: mb-confidential, secret: "...", redirect_uri: https://client.example/callback }
+authorize:
+  params: { connector_id: mock }   # extra query parameters, so a code comes back without a human
+  follow_hosts: []                 # other hosts the login may redirect through
+
+listen: 0.0.0.0:9443               # mustbreak's own listener (CIMD documents, ID-JAG JWKS, MB-04 upstream)
+public_url: https://mb.example     # how the target reaches it
+private_url: https://host.docker.internal:9443   # the same listener under a special-use address (MB-05)
+
+idjag: { issuer: https://idp.example, key: idp.pem, subject: alice }   # the IdP the AS trusts
+registration: { initial_access_token: "..." }
+
+resource: https://mcp.example/mcp
+rs:
+  tokens: { valid: "...", other_resource: "..." }   # or fetched with client_credentials and `resource`
+  upstream: { tool: fetch, arguments: { url: "https://mb.example/upstream" } }
+
+pdp: { url: https://pdp.example, subject: { type: user, id: alice }, resource: { type: doc, id: "1" }, action: { name: read } }
+```
+
+### GitHub Action
+
+```yaml
+- uses: kanywst/mustbreak@v0.1.0
+  with:
+    version: v0.1.0
+    args: as --profile .github/mustbreak.yaml --fail-on must
+```
 
 ## Cases
 
@@ -73,11 +114,21 @@ Cases taken from fixes that already landed:
 | MB-15 | [cloudflare/workers-oauth-provider#303](https://github.com/cloudflare/workers-oauth-provider/pull/303) |
 | MB-17 | [dexidp/dex#4828](https://github.com/dexidp/dex/pull/4828) |
 
-## Not in scope
+## What it does not check
 
 - Whether an implementation follows the spec in the normal case. Use the OpenID conformance suite for that.
 - Scanning for exposed MCP servers or tool-poisoning in tool descriptions.
 - Finding problems in production services you do not own. Run it against your own deployment or a local build.
+
+Limits of the cases as written:
+
+- MB-05 to MB-08 need the AS to reach `mustbreak`'s listener. A compliant AS will not fetch from a special-use address, so MB-06 to MB-08 need a `public_url` it will fetch from; otherwise they report `error`.
+- MB-01 and MB-02 need a client that starts from the resource URL (`--run` or a manual connect). With `--run`, MB-12 can only check a forged `state`; the two-session login CSRF needs `--login-url`.
+- MB-17 decides from whether the login succeeds, compared with an honest login.
+- MB-04 needs a tool that makes the server call `{public_url}/upstream`. MB-18 needs JWT access tokens.
+- MB-14 to MB-16 need the AS to trust `mustbreak` as an IdP.
+
+CI runs MB-05 to MB-08, MB-10, MB-11, MB-17 and MB-19 against dex v2.46.1 and a dex master build ([e2e](e2e)).
 
 ## License
 

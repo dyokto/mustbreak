@@ -2,9 +2,11 @@ package cases
 
 import (
 	"context"
+	"strings"
 
 	"github.com/kanywst/mustbreak/internal/check"
 	"github.com/kanywst/mustbreak/internal/hostile"
+	"github.com/kanywst/mustbreak/internal/oauth"
 )
 
 var mb17 = check.Case{
@@ -17,9 +19,11 @@ var mb17 = check.Case{
 }
 
 // OIDC Core §5.3.2: if the UserInfo sub does not exactly match the ID Token
-// sub, the UserInfo values MUST NOT be used. From outside, the only signal
-// is whether the login still succeeds, so the case compares the outcome
-// with an honest login.
+// sub, the UserInfo values MUST NOT be used. The mismatched UserInfo carries
+// a unique marker in sub, name and email. A failed login passes; a login
+// that shows the marker (page, command output, or the ID Token a downstream
+// client gets) fails; a login that succeeds without showing anything cannot
+// be judged.
 func runMB17(ctx context.Context, t *check.Target) check.Result {
 	var r check.Recorder
 	if why := clientReady(t); why != "" {
@@ -32,10 +36,23 @@ func runMB17(ctx context.Context, t *check.Target) check.Result {
 	if !t.WaitFor(ctx, func() bool { return t.Hostile.UserinfoCalls() > 0 }) {
 		return r.Skip("the client does not call the UserInfo endpoint")
 	}
-	o = clientAttempt(ctx, t, &r, "UserInfo sub mb-mallory, ID Token sub mb-alice", hostile.Scenario{UserinfoSub: "mb-mallory"})
-	r.Add("UserInfo calls: %d", t.Hostile.UserinfoCalls())
-	if o.OK {
-		return r.Fail("the login succeeded with a UserInfo sub that does not match the ID Token (judged from the login outcome)")
+	if ctx.Err() != nil {
+		return r.Error("%v", ctx.Err())
 	}
-	return r.Pass("the login failed when the UserInfo sub did not match (judged from the login outcome)")
+	marker := "mb-mallory-" + strings.ToLower(oauth.Random(6))
+	o = clientAttempt(ctx, t, &r, "UserInfo sub "+marker+", ID Token sub mb-alice", hostile.Scenario{UserinfoSub: marker})
+	if !clientReachedAuthorize(t) {
+		return r.Error("the attack attempt never reached the authorization endpoint")
+	}
+	if !t.WaitFor(ctx, func() bool { return t.Hostile.UserinfoCalls() > 0 }) {
+		return r.Error("the client did not call the UserInfo endpoint in the attack attempt")
+	}
+	switch {
+	case !o.OK:
+		return r.Pass("the login failed when the UserInfo sub did not match")
+	case strings.Contains(o.Output, marker):
+		r.Add("%s shows up in what the client returned", marker)
+		return r.Fail("the client used UserInfo values whose sub does not match the ID Token")
+	}
+	return r.Error("the login succeeded but the client showed no user attributes, so whether it used the UserInfo values cannot be seen; make the client print them, or give client.downstream for a client that is itself an AS")
 }

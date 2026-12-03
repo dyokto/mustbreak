@@ -13,7 +13,12 @@ func TestMB17(t *testing.T) {
 		{false, fixture.ClientVuln{SkipSubCheck: true}, check.Fail},
 		{false, fixture.ClientVuln{NoUserinfo: true}, check.Skip},
 		{false, fixture.ClientVuln{Broken: true}, check.Error},
+		{false, fixture.ClientVuln{GiveUpAfter: 1}, check.Error},
+		// Dropping the UserInfo values and logging in is compliant, but
+		// invisible from outside.
+		{false, fixture.ClientVuln{IgnoreUserinfo: true}, check.Error},
 		{true, fixture.ClientVuln{}, check.Pass},
 		{true, fixture.ClientVuln{SkipSubCheck: true}, check.Fail},
+		{true, fixture.ClientVuln{IgnoreUserinfo: true}, check.Error},
 	})
 }

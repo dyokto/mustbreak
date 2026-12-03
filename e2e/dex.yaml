@@ -1,0 +1,36 @@
+# dex for the e2e run. The mock connector logs in without a human, so
+# mustbreak can get codes; the oidc connector points at mustbreak's hostile
+# OP for the client cases.
+issuer: http://127.0.0.1:5556/dex
+storage:
+  type: memory
+web:
+  http: 127.0.0.1:5556
+oauth2:
+  skipApprovalScreen: true
+enablePasswordDB: false
+connectors:
+  - type: mockCallback
+    id: mock
+    name: Mock
+  - type: oidc
+    id: mustbreak
+    name: mustbreak
+    config:
+      issuer: http://127.0.0.1:8443
+      clientID: dex
+      clientSecret: dex-secret
+      redirectURI: http://127.0.0.1:5556/dex/callback
+      getUserInfo: true
+      scopes: [openid, email]
+staticClients:
+  - id: mb-public
+    name: mustbreak public
+    public: true
+    redirectURIs:
+      - https://client.mustbreak.invalid/callback
+  - id: mb-confidential
+    name: mustbreak confidential
+    secret: mb-confidential-secret
+    redirectURIs:
+      - https://client.mustbreak.invalid/callback

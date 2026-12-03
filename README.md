@@ -122,7 +122,7 @@ Cases taken from fixes that already landed:
 
 Limits of the cases as written:
 
-- MB-05 to MB-08 need the AS to reach `mustbreak`'s listener. A compliant AS will not fetch from a special-use address, so MB-06 to MB-08 need a `public_url` it will fetch from; otherwise they report `error`.
+- MB-05 to MB-08 need the AS to reach `mustbreak`'s listener. A compliant AS will not fetch from a special-use address, so all four need a `public_url` it will fetch from; otherwise they report `error`. For `private_url`, prefer a special-use address other than loopback (such as `host.docker.internal`): CIMD §10.7 lets a development setup fetch loopback URLs.
 - MB-01 and MB-02 need a client that starts from the resource URL (`--run` or a manual connect). With `--run`, MB-12 can only check a forged `state`; the two-session login CSRF needs `--login-url`.
 - MB-17 decides from whether the login succeeds, compared with an honest login.
 - MB-04 needs a tool that makes the server call `{public_url}/upstream`. MB-18 needs JWT access tokens.

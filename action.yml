@@ -1,0 +1,55 @@
+name: mustbreak
+description: Negative tests for OAuth, MCP authorization, ID-JAG and AuthZEN implementations
+branding:
+  icon: shield
+  color: red
+
+inputs:
+  args:
+    description: Arguments for mustbreak, for example "as --profile mustbreak.yaml --fail-on must"
+    required: true
+  version:
+    description: Release tag to install, or "latest"
+    default: latest
+
+runs:
+  using: composite
+  steps:
+    - name: Install mustbreak
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        case "$RUNNER_OS" in
+          Linux) os=linux ;;
+          macOS) os=darwin ;;
+          *) echo "::error::mustbreak ships for Linux and macOS runners only"; exit 1 ;;
+        esac
+        case "$RUNNER_ARCH" in
+          X64) arch=amd64 ;;
+          ARM64) arch=arm64 ;;
+          *) echo "::error::unsupported runner architecture $RUNNER_ARCH"; exit 1 ;;
+        esac
+        tag=$VERSION
+        if [ "$tag" = latest ]; then
+          tag=$(gh release view -R kanywst/mustbreak --json tagName --jq .tagName)
+        fi
+        v=${tag#v}
+        dir="$RUNNER_TEMP/mustbreak"
+        mkdir -p "$dir"
+        gh release download "$tag" -R kanywst/mustbreak -D "$dir" --clobber \
+          -p "mustbreak-$v-$os-$arch.tar.gz" -p "mustbreak-$v-checksums.txt"
+        cd "$dir"
+        grep " mustbreak-$v-$os-$arch.tar.gz\$" "mustbreak-$v-checksums.txt" | shasum -a 256 -c -
+        tar -xzf "mustbreak-$v-$os-$arch.tar.gz" mustbreak
+        echo "$dir" >> "$GITHUB_PATH"
+
+    - name: Run mustbreak
+      shell: bash
+      env:
+        ARGS: ${{ inputs.args }}
+      run: |
+        eval "set -- $ARGS"
+        mustbreak "$@"

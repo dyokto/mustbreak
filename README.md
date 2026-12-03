@@ -78,9 +78,9 @@ pdp: { url: https://pdp.example, subject: { type: user, id: alice }, resource: {
 ### GitHub Action
 
 ```yaml
-- uses: kanywst/mustbreak@v0.1.0
+- uses: kanywst/mustbreak@v0.1.1
   with:
-    version: v0.1.0
+    version: v0.1.1
     args: as --profile .github/mustbreak.yaml --fail-on must
 ```
 

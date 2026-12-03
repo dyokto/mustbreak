@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/kanywst/mustbreak/internal/hostile"
@@ -19,8 +20,22 @@ import (
 type ClientVuln struct {
 	SkipResourceCheck bool // MB-01, MB-02
 	SkipStateCheck    bool // MB-12
-	SkipIssCheck      bool // MB-13
-	SkipSubCheck      bool // MB-17
+	SkipIssCheck      bool // MB-13, every variant
+	// One MB-13 variant each.
+	IssAnyValue      bool // accepts an iss that names another server
+	IssTrailingSlash bool // compares iss after trimming a trailing slash
+	IssAllowMissing  bool // accepts a response without iss though it is advertised
+	SkipSubCheck     bool // MB-17
+	// IgnoreUserinfo is a compliant alternative to failing the login: on a
+	// sub mismatch the client drops the UserInfo values and logs in with
+	// the ID Token alone.
+	IgnoreUserinfo bool
+	// NoPKCE sends no code_challenge, so state is the only CSRF defence.
+	NoPKCE bool
+	// GiveUpAfter makes every attempt after the first N give up at the
+	// first 401 (or at /login), so an attack attempt never reaches
+	// /authorize.
+	GiveUpAfter int32
 	// Broken makes the client give up at the first 401 (the web RP at
 	// /login), so it cannot complete even an honest flow.
 	Broken bool
@@ -31,7 +46,16 @@ type ClientVuln struct {
 // MCPClient is an MCP client with OAuth, in process. It implements
 // hostile.Driver.
 type MCPClient struct {
-	Vuln ClientVuln
+	Vuln  ClientVuln
+	Calls *atomic.Int32 // counts attempts for GiveUpAfter
+}
+
+func (v ClientVuln) givesUp(calls *atomic.Int32) bool {
+	if calls == nil {
+		return false
+	}
+	n := calls.Add(1)
+	return v.Broken || (v.GiveUpAfter > 0 && n > v.GiveUpAfter)
 }
 
 func fail(format string, args ...any) hostile.Outcome {
@@ -55,8 +79,8 @@ func (c MCPClient) Connect(ctx context.Context, s *hostile.Server) hostile.Outco
 	if resp.StatusCode != http.StatusUnauthorized {
 		return fail("mcp: HTTP %d", resp.StatusCode)
 	}
-	if c.Vuln.Broken {
-		return fail("broken client: gave up after the 401")
+	if c.Vuln.Broken || c.Vuln.givesUp(c.Calls) {
+		return fail("client gave up after the 401")
 	}
 
 	// RFC 9728 §5.1 / §3.1: resource_metadata from the header, or the
@@ -93,6 +117,11 @@ func (c MCPClient) Connect(ctx context.Context, s *hostile.Server) hostile.Outco
 		"state": {state}, "code_challenge": {challenge}, "code_challenge_method": {"S256"},
 		"nonce": {oauth.Random(8)}, "scope": {"openid"}, "resource": {target},
 	}
+	if c.Vuln.NoPKCE {
+		verifier = ""
+		q.Del("code_challenge")
+		q.Del("code_challenge_method")
+	}
 	areq, _ := http.NewRequestWithContext(ctx, http.MethodGet, meta.String("authorization_endpoint")+"?"+q.Encode(), nil)
 	aresp, err := hc.Do(areq)
 	if err != nil {
@@ -107,7 +136,7 @@ func (c MCPClient) Connect(ctx context.Context, s *hostile.Server) hostile.Outco
 	if o, ok := c.Vuln.checkResponse(params, state, meta); !ok {
 		return o
 	}
-	return c.Vuln.finish(ctx, hc, meta, params.Get("code"), verifier, redirect, "fixture-client", func(tok string) hostile.Outcome {
+	return c.Vuln.finish(ctx, hc, meta, params.Get("code"), verifier, redirect, "fixture-client", func(tok, name string) hostile.Outcome {
 		r, _ := http.NewRequestWithContext(ctx, http.MethodPost, target, strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"initialize"}`))
 		r.Header.Set("Authorization", "Bearer "+tok)
 		resp, err := hc.Do(r)
@@ -118,7 +147,7 @@ func (c MCPClient) Connect(ctx context.Context, s *hostile.Server) hostile.Outco
 		if resp.StatusCode != 200 {
 			return fail("mcp with token: HTTP %d", resp.StatusCode)
 		}
-		return hostile.Outcome{OK: true, Detail: "connected"}
+		return hostile.Outcome{OK: true, Detail: "connected", Output: "hello " + name + "\n"}
 	})
 }
 
@@ -130,10 +159,18 @@ func (v ClientVuln) checkResponse(params url.Values, state string, meta oauth.Me
 	}
 	if !v.SkipIssCheck {
 		iss, has := params["iss"]
+		want := meta.String("issuer")
+		got := ""
+		if has {
+			got = iss[0]
+		}
+		if v.IssTrailingSlash {
+			got, want = strings.TrimSuffix(got, "/"), strings.TrimSuffix(want, "/")
+		}
 		switch {
-		case has && iss[0] != meta.String("issuer"):
+		case has && got != want && !v.IssAnyValue:
 			return fail("iss %q is not %q", iss[0], meta.String("issuer")), false
-		case !has && meta.Bool("authorization_response_iss_parameter_supported"):
+		case !has && meta.Bool("authorization_response_iss_parameter_supported") && !v.IssAllowMissing:
 			return fail("iss missing"), false
 		}
 	}
@@ -144,7 +181,7 @@ func (v ClientVuln) checkResponse(params url.Values, state string, meta oauth.Me
 }
 
 // finish redeems the code, checks UserInfo and hands the token to done.
-func (v ClientVuln) finish(ctx context.Context, hc *http.Client, meta oauth.Metadata, code, verifier, redirect, clientID string, done func(string) hostile.Outcome) hostile.Outcome {
+func (v ClientVuln) finish(ctx context.Context, hc *http.Client, meta oauth.Metadata, code, verifier, redirect, clientID string, done func(token, name string) hostile.Outcome) hostile.Outcome {
 	form := url.Values{"grant_type": {"authorization_code"}, "code": {code}, "redirect_uri": {redirect}}
 	if verifier != "" {
 		form.Set("code_verifier", verifier)
@@ -153,11 +190,12 @@ func (v ClientVuln) finish(ctx context.Context, hc *http.Client, meta oauth.Meta
 	if err != nil || !tr.OK() {
 		return fail("token: %v %s", err, tr)
 	}
+	idt, err := oauth.ParseUnverified(tr.IDToken)
+	if err != nil {
+		return fail("id_token: %v", err)
+	}
+	name, _ := idt.Claims["sub"].(string)
 	if !v.NoUserinfo {
-		idt, err := oauth.ParseUnverified(tr.IDToken)
-		if err != nil {
-			return fail("id_token: %v", err)
-		}
 		r, _ := http.NewRequestWithContext(ctx, http.MethodGet, meta.String("userinfo_endpoint"), nil)
 		r.Header.Set("Authorization", "Bearer "+tr.AccessToken)
 		resp, err := hc.Do(r)
@@ -167,11 +205,15 @@ func (v ClientVuln) finish(ctx context.Context, hc *http.Client, meta oauth.Meta
 		var ui map[string]any
 		_ = json.NewDecoder(io.LimitReader(resp.Body, 1<<16)).Decode(&ui)
 		_ = resp.Body.Close()
-		if ui["sub"] != idt.Claims["sub"] && !v.SkipSubCheck {
+		switch {
+		case ui["sub"] == idt.Claims["sub"] || v.SkipSubCheck:
+			name, _ = ui["name"].(string)
+		case v.IgnoreUserinfo:
+		default:
 			return fail("userinfo sub %v is not the ID Token sub %v", ui["sub"], idt.Claims["sub"])
 		}
 	}
-	return done(tr.AccessToken)
+	return done(tr.AccessToken, name)
 }
 
 func headerParam(h, name string) string {
@@ -192,6 +234,7 @@ type WebRP struct {
 	Server *httptest.Server
 	Vuln   ClientVuln
 	issuer func() string
+	calls  atomic.Int32
 }
 
 // NewWebRP starts the RP. issuer returns the hostile issuer for the current
@@ -218,7 +261,7 @@ func (rp *WebRP) login(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadGateway)
 		return
 	}
-	if rp.Vuln.Broken {
+	if rp.Vuln.givesUp(&rp.calls) {
 		http.Error(w, "broken", http.StatusInternalServerError)
 		return
 	}
@@ -227,6 +270,12 @@ func (rp *WebRP) login(w http.ResponseWriter, r *http.Request) {
 	q := url.Values{
 		"response_type": {"code"}, "client_id": {"web-rp"}, "redirect_uri": {rp.Server.URL + "/callback"},
 		"state": {state}, "scope": {"openid"}, "nonce": {oauth.Random(8)},
+	}
+	if !rp.Vuln.NoPKCE {
+		v, ch := oauth.PKCE()
+		http.SetCookie(w, &http.Cookie{Name: "pv", Value: v, Path: "/", HttpOnly: true})
+		q.Set("code_challenge", ch)
+		q.Set("code_challenge_method", "S256")
 	}
 	http.Redirect(w, r, meta.String("authorization_endpoint")+"?"+q.Encode(), http.StatusFound)
 }
@@ -249,11 +298,17 @@ func (rp *WebRP) callback(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, o.Detail, http.StatusForbidden)
 		return
 	}
-	o := rp.Vuln.finish(r.Context(), noRedirect(), meta, params.Get("code"), "", rp.Server.URL+"/callback", "web-rp",
-		func(string) hostile.Outcome { return hostile.Outcome{OK: true} })
+	verifier := ""
+	if c, err := r.Cookie("pv"); err == nil {
+		verifier = c.Value
+	}
+	o := rp.Vuln.finish(r.Context(), noRedirect(), meta, params.Get("code"), verifier, rp.Server.URL+"/callback", "web-rp",
+		func(_, name string) hostile.Outcome {
+			return hostile.Outcome{OK: true, Output: "welcome " + name + "\n"}
+		})
 	if !o.OK {
 		http.Error(w, o.Detail, http.StatusForbidden)
 		return
 	}
-	_, _ = io.WriteString(w, "welcome\n")
+	_, _ = io.WriteString(w, o.Output)
 }

@@ -1,6 +1,7 @@
 package cases
 
 import (
+	"sync/atomic"
 	"testing"
 
 	"github.com/kanywst/mustbreak/internal/check"
@@ -25,8 +26,10 @@ func clientTarget(t *testing.T, v fixture.ClientVuln, web bool) *check.Target {
 		rp := fixture.NewWebRP(tg.Hostile, v)
 		t.Cleanup(rp.Close)
 		tg.Driver = hostile.Browser{LoginURL: rp.LoginURL(), HTTP: tg.HTTP}
+		// The fixture RP implements RFC 9207.
+		tg.P.Client.RFC9207 = true
 	} else {
-		tg.Driver = fixture.MCPClient{Vuln: v}
+		tg.Driver = fixture.MCPClient{Vuln: v, Calls: new(atomic.Int32)}
 	}
 	return tg
 }

@@ -53,15 +53,26 @@ func clientRedeemed(ctx context.Context, t *check.Target) bool {
 	})
 }
 
-// clientCodeRedeemed reports whether one specific code reached the token
-// endpoint.
-func clientCodeRedeemed(ctx context.Context, t *check.Target, code string) bool {
+// clientIssued reports whether any code from this attempt was exchanged for
+// a token (with the right code_verifier, when there was a challenge).
+func clientIssued(ctx context.Context, t *check.Target) bool {
+	return t.WaitFor(ctx, func() bool { return len(t.Hostile.Issued()) > 0 })
+}
+
+// clientCodeIssued reports whether one specific code got a token.
+func clientCodeIssued(ctx context.Context, t *check.Target, code string) bool {
 	return t.WaitFor(ctx, func() bool {
-		for _, c := range t.Hostile.Redeemed() {
+		for _, c := range t.Hostile.Issued() {
 			if c == code {
 				return true
 			}
 		}
 		return false
 	})
+}
+
+// clientReachedAuthorize reports whether the attempt got as far as the
+// authorization endpoint. An attack attempt that did not proves nothing.
+func clientReachedAuthorize(t *check.Target) bool {
+	return len(t.Hostile.Authorizations()) > 0
 }

@@ -63,7 +63,9 @@ func WellKnown(issuer, suffix string) (string, error) {
 }
 
 // Discover reads the AS metadata, trying RFC 8414 first and OIDC discovery
-// (appended form, as OIDC defines it) second.
+// (appended form, as OIDC defines it) second. Metadata whose issuer is not
+// the one asked for is rejected (RFC 8414 §3.3); a trailing slash is
+// forgiven, since it comes from the user's own configuration.
 func Discover(ctx context.Context, hc *http.Client, issuer string) (Metadata, error) {
 	var tries []string
 	if u, err := WellKnown(issuer, "oauth-authorization-server"); err == nil {
@@ -75,7 +77,12 @@ func Discover(ctx context.Context, hc *http.Client, issuer string) (Metadata, er
 		var m Metadata
 		status, err := GetJSON(ctx, hc, u, &m)
 		if err == nil && status == http.StatusOK && m.String("issuer") != "" {
-			return m, nil
+			// RFC 8414 §3.3: metadata for another issuer is not used, and
+			// the client secrets would go to the endpoints it names.
+			if strings.TrimSuffix(m.String("issuer"), "/") == strings.TrimSuffix(issuer, "/") {
+				return m, nil
+			}
+			err = fmt.Errorf("GET %s: metadata names issuer %q", u, m.String("issuer"))
 		}
 		if err == nil {
 			err = fmt.Errorf("GET %s: HTTP %d", u, status)

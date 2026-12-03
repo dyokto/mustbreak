@@ -128,7 +128,7 @@ Limits of the cases as written:
 - MB-04 needs a tool that makes the server call `{public_url}/upstream`. MB-18 needs JWT access tokens.
 - MB-14 to MB-16 need the AS to trust `mustbreak` as an IdP.
 
-CI runs MB-05 to MB-08, MB-10, MB-11, MB-17 and MB-19 against dex v2.46.1 and a dex master build ([e2e](e2e)).
+CI runs MB-05 to MB-08, MB-10, MB-11, MB-17 and MB-19 against dex v2.46.1 and a dex master build, and the client cases against the MCP client in modelcontextprotocol/go-sdk v1.9.0 ([e2e](e2e)).
 
 ## License
 

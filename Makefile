@@ -18,9 +18,10 @@ format:
 	go fmt ./...
 	go mod tidy
 
-# Runs the cases against a real dex. Needs docker; see e2e/run.sh.
+# Runs the client cases against the go-sdk MCP client. The dex run needs
+# docker on Linux or a dex binary; see e2e/run.sh.
 e2e: build
-	./e2e/run.sh
+	./e2e/gosdk.sh
 
 clean:
 	go clean

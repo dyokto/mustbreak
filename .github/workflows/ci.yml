@@ -65,6 +65,23 @@ jobs:
           EXPECT: ${{ matrix.expect }}
         run: e2e/run.sh
 
+  e2e-gosdk:
+    name: e2e (go-sdk client)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Build
+        run: go build -o mustbreak .
+
+      - name: Run against the go-sdk MCP client
+        run: e2e/gosdk.sh
+
   lint:
     name: Lint
     runs-on: ubuntu-latest

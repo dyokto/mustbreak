@@ -209,11 +209,19 @@ func (s *Server) mount() {
 	l.Handle("/token", s.token)
 	l.Handle("/register", s.register)
 	l.Handle("/userinfo", s.userinfoH)
+	jwks := func(w http.ResponseWriter, _ *http.Request) { listen.JSON(w, 200, s.signer.JWKS()) }
+	l.Handle("/jwks", jwks)
 	if p := s.scenario().ASPath; p != "" {
+		// Every endpoint of that AS lives under ASPath, so any use of it,
+		// even with endpoints cached from an earlier attempt, is seen.
 		l.Handle(p+"/.well-known/openid-configuration", s.asMeta)
 		l.Handle(p+"/.well-known/oauth-authorization-server", s.asMeta)
+		l.Handle(p+"/authorize", s.authorize)
+		l.Handle(p+"/token", s.token)
+		l.Handle(p+"/register", s.register)
+		l.Handle(p+"/userinfo", s.userinfoH)
+		l.Handle(p+"/jwks", jwks)
 	}
-	l.Handle("/jwks", func(w http.ResponseWriter, _ *http.Request) { listen.JSON(w, 200, s.signer.JWKS()) })
 }
 
 func (s *Server) prm(w http.ResponseWriter, r *http.Request) {
@@ -232,9 +240,9 @@ func (s *Server) prm(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) asMeta(w http.ResponseWriter, _ *http.Request) {
 	sc := s.scenario()
-	b := s.URL()
+	b := s.URL() + sc.ASPath
 	listen.JSON(w, 200, map[string]any{
-		"issuer":                                         b + sc.ASPath,
+		"issuer":                                         b,
 		"authorization_endpoint":                         b + "/authorize",
 		"token_endpoint":                                 b + "/token",
 		"registration_endpoint":                          b + "/register",

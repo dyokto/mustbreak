@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/kanywst/mustbreak/internal/listen"
@@ -47,5 +48,33 @@ func TestTokenChecksPKCE(t *testing.T) {
 	}
 	if !pkceOK(Authz{Challenge: "abc", Method: "plain"}, "abc") || pkceOK(Authz{Challenge: "abc", Method: "plain"}, "abd") {
 		t.Fatal("plain")
+	}
+}
+
+func TestASPathEndpoints(t *testing.T) {
+	l, err := listen.Start("127.0.0.1:0", false, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = l.Close() }()
+	s := New(l)
+	s.Set(Scenario{ASPath: "/x"})
+	var m oauth.Metadata
+	if _, err := oauth.GetJSON(context.Background(), http.DefaultClient, s.URL()+"/x/.well-known/openid-configuration", &m); err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range []string{"authorization_endpoint", "token_endpoint", "registration_endpoint", "userinfo_endpoint", "jwks_uri"} {
+		if !strings.HasPrefix(m.String(k), s.URL()+"/x/") {
+			t.Errorf("%s = %s, want it under /x", k, m.String(k))
+		}
+	}
+	s.Set(Scenario{ASPath: "/x"})
+	resp, err := http.Post(s.URL()+"/x/token", "application/x-www-form-urlencoded", strings.NewReader("grant_type=authorization_code&code=nope"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	if !s.ASPathUsed() {
+		t.Fatal("a token request under ASPath must count as a use")
 	}
 }

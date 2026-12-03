@@ -1,0 +1,68 @@
+package check
+
+import (
+	"context"
+	"fmt"
+	"time"
+)
+
+// Outcome is a case and what it found.
+type Outcome struct {
+	Case   Case
+	Result Result
+}
+
+// Run runs each case in order. A panic or a case that outlives its time
+// limit is an error, never a pass.
+func Run(ctx context.Context, cases []Case, t *Target, limit time.Duration, progress func(Outcome)) []Outcome {
+	out := make([]Outcome, 0, len(cases))
+	for _, c := range cases {
+		o := Outcome{Case: c, Result: runOne(ctx, c, t, limit)}
+		if o.Result.Status == "" {
+			o.Result.Status = Error
+			o.Result.Detail = "case returned no status"
+		}
+		out = append(out, o)
+		if progress != nil {
+			progress(o)
+		}
+	}
+	return out
+}
+
+func runOne(ctx context.Context, c Case, t *Target, limit time.Duration) (res Result) {
+	ctx, cancel := context.WithTimeout(ctx, limit)
+	defer cancel()
+	done := make(chan Result, 1)
+	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				done <- Result{Status: Error, Detail: fmt.Sprintf("case panicked: %v", r)}
+			}
+		}()
+		done <- c.Run(ctx, t)
+	}()
+	select {
+	case res = <-done:
+		return res
+	case <-ctx.Done():
+		return Result{Status: Error, Detail: fmt.Sprintf("case did not finish within %s", limit)}
+	}
+}
+
+// Tripped reports whether outcomes trip --fail-on at level min: a fail, or
+// an error that leaves the case unchecked, at that level or stronger.
+func Tripped(outs []Outcome, min Level) (failed, unchecked int) {
+	for _, o := range outs {
+		if o.Case.Level.Rank() < min.Rank() {
+			continue
+		}
+		switch o.Result.Status {
+		case Fail:
+			failed++
+		case Error:
+			unchecked++
+		}
+	}
+	return failed, unchecked
+}

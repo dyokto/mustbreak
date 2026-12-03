@@ -1,0 +1,98 @@
+// Package report prints outcomes as text or JSON. The JSON shape is an API.
+package report
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"strings"
+
+	"github.com/kanywst/mustbreak/internal/check"
+)
+
+// Schema names the JSON shape; bump it on a breaking change.
+const Schema = "mustbreak.results/v1"
+
+type Report struct {
+	Schema  string         `json:"schema"`
+	Version string         `json:"version"`
+	Role    check.Role     `json:"role"`
+	Target  string         `json:"target"`
+	Results []JSONResult   `json:"results"`
+	Summary map[string]int `json:"summary"`
+}
+
+type JSONResult struct {
+	ID       string       `json:"id"`
+	Role     check.Role   `json:"role"`
+	Spec     string       `json:"spec"`
+	Level    string       `json:"level"`
+	Title    string       `json:"title"`
+	Status   check.Status `json:"status"`
+	Detail   string       `json:"detail"`
+	Evidence []string     `json:"evidence,omitempty"`
+}
+
+func New(version string, role check.Role, target string, outs []check.Outcome) Report {
+	r := Report{
+		Schema: Schema, Version: version, Role: role, Target: target,
+		Summary: map[string]int{"pass": 0, "fail": 0, "skip": 0, "error": 0},
+		Results: []JSONResult{},
+	}
+	for _, o := range outs {
+		r.Summary[string(o.Result.Status)]++
+		r.Results = append(r.Results, JSONResult{
+			ID: o.Case.ID, Role: o.Case.Role, Spec: o.Case.Spec, Level: o.Case.Level.String(),
+			Title: o.Case.Title, Status: o.Result.Status, Detail: o.Result.Detail, Evidence: o.Result.Evidence,
+		})
+	}
+	return r
+}
+
+func JSON(w io.Writer, r Report) error {
+	enc := json.NewEncoder(w)
+	enc.SetIndent("", "  ")
+	return enc.Encode(r)
+}
+
+// Line is one outcome as a text line, printed as each case finishes.
+func Line(w io.Writer, o check.Outcome, verbose bool) {
+	fmt.Fprintf(w, "%-5s  %s  %-8s  %s\n", strings.ToUpper(string(o.Result.Status)), o.Case.ID, o.Case.Level, o.Case.Title)
+	fmt.Fprintf(w, "              %s\n", o.Result.Detail)
+	if verbose || o.Result.Status == check.Fail || o.Result.Status == check.Error {
+		for _, e := range o.Result.Evidence {
+			fmt.Fprintf(w, "              - %s\n", e)
+		}
+	}
+}
+
+// Summary is the closing line of the text report.
+func Summary(w io.Writer, r Report) {
+	fmt.Fprintf(w, "\n%d cases: %d pass, %d fail, %d skip, %d error\n",
+		len(r.Results), r.Summary["pass"], r.Summary["fail"], r.Summary["skip"], r.Summary["error"])
+}
+
+// List prints the case table.
+func List(w io.Writer, cases []check.Case) {
+	for _, c := range cases {
+		fmt.Fprintf(w, "%s  %-6s  %-8s  %s\n       %s\n", c.ID, c.Role, c.Level, c.Title, c.Spec)
+	}
+}
+
+type ListEntry struct {
+	ID    string     `json:"id"`
+	Role  check.Role `json:"role"`
+	Spec  string     `json:"spec"`
+	Level string     `json:"level"`
+	Title string     `json:"title"`
+}
+
+func ListJSON(w io.Writer, cases []check.Case) error {
+	out := make([]ListEntry, 0, len(cases))
+	for _, c := range cases {
+		out = append(out, ListEntry{ID: c.ID, Role: c.Role, Spec: c.Spec, Level: c.Level.String(), Title: c.Title})
+	}
+	enc := json.NewEncoder(w)
+	enc.SetIndent("", "  ")
+	return enc.Encode(out)
+}

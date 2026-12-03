@@ -77,8 +77,12 @@ func runMB20(ctx context.Context, t *check.Target) check.Result {
 			batchNote = "batch not checked: the PDP has no evaluations endpoint"
 			break
 		}
-		if ds := pdpDecisions(body); status != http.StatusOK || len(ds) != 2 {
+		ds := pdpDecisions(body)
+		if status != http.StatusOK || len(ds) != 2 || ds[0] == nil || ds[1] == nil {
 			return r.Error("the complete batch did not get two decisions (HTTP %d)", status)
+		}
+		if !*ds[0] || !*ds[1] {
+			return r.Error("the complete batch was denied although the same request alone was allowed, so a false item proves nothing")
 		}
 		broken := pdpWithout(valid, "subject", "type")
 		status, body, err = pdpPost(ctx, t, evals, map[string]any{"evaluations": []any{valid, broken}})
@@ -86,7 +90,7 @@ func runMB20(ctx context.Context, t *check.Target) check.Result {
 			return r.Error("evaluations request: %v", err)
 		}
 		r.Add("batch with an item missing subject.type: HTTP %d %s", status, pdpSnippet(body))
-		ds := pdpDecisions(body)
+		ds = pdpDecisions(body)
 		switch {
 		case status == http.StatusBadRequest:
 			batchNote = "the broken batch was refused as a whole with 400"
@@ -113,7 +117,10 @@ func runMB20(ctx context.Context, t *check.Target) check.Result {
 func pdpEndpoints(ctx context.Context, t *check.Target, base string) (string, string) {
 	eval, evals := base+"/access/v1/evaluation", base+"/access/v1/evaluations"
 	var m oauth.Metadata
-	if status, err := oauth.GetJSON(ctx, t.HTTP, base+"/.well-known/authzen-configuration", &m); err == nil && status == http.StatusOK {
+	// §9.2.3: the document must name this PDP, or its endpoints are not
+	// used (the bearer token would go wherever it points).
+	if status, err := oauth.GetJSON(ctx, t.HTTP, base+"/.well-known/authzen-configuration", &m); err == nil && status == http.StatusOK &&
+		strings.TrimSuffix(m.String("policy_decision_point"), "/") == base {
 		if s := m.String("access_evaluation_endpoint"); s != "" {
 			eval = s
 		}

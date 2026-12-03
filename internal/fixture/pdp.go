@@ -31,6 +31,11 @@ type PDP struct {
 	NoBatch bool
 	// NoDiscovery leaves out /.well-known/authzen-configuration.
 	NoDiscovery bool
+	// BatchDenies answers every batch item with false without evaluating.
+	BatchDenies bool
+	// DiscoveryPDP, when set, is the policy_decision_point the discovery
+	// document claims, and its endpoints point under it.
+	DiscoveryPDP string
 }
 
 func NewPDP(v PDPVuln) *PDP {
@@ -41,12 +46,16 @@ func NewPDP(v PDPVuln) *PDP {
 			http.NotFound(w, r)
 			return
 		}
+		pdp := p.Server.URL
+		if p.DiscoveryPDP != "" {
+			pdp = p.DiscoveryPDP
+		}
 		m := map[string]any{
-			"policy_decision_point":      p.Server.URL,
-			"access_evaluation_endpoint": p.Server.URL + "/access/v1/evaluation",
+			"policy_decision_point":      pdp,
+			"access_evaluation_endpoint": pdp + "/access/v1/evaluation",
 		}
 		if !p.NoBatch {
-			m["access_evaluations_endpoint"] = p.Server.URL + "/access/v1/evaluations"
+			m["access_evaluations_endpoint"] = pdp + "/access/v1/evaluations"
 		}
 		listen.JSON(w, 200, m)
 	})
@@ -116,6 +125,8 @@ func (p *PDP) evaluations(w http.ResponseWriter, r *http.Request) {
 	out := make([]any, 0, len(req.Evaluations))
 	for _, e := range req.Evaluations {
 		switch {
+		case p.BatchDenies:
+			out = append(out, map[string]any{"decision": false})
 		case e.complete() || p.Vuln.BatchItemOpen:
 			out = append(out, map[string]any{"decision": e.allowed()})
 		case p.RejectBatch:

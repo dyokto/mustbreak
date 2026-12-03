@@ -58,6 +58,18 @@ func TestMB20Variants(t *testing.T) {
 		tg.P.PDP.Subject = map[string]any{"type": "user", "id": "mb-bob"}
 		expect(t, mb20, tg, check.Error)
 	})
+	t.Run("a batch that denies everything proves nothing", func(t *testing.T) {
+		p := fixture.NewPDP(fixture.PDPVuln{})
+		p.BatchDenies = true
+		defer p.Close()
+		expect(t, mb20, pdpTarget(t, p), check.Error)
+	})
+	t.Run("discovery for another PDP is not used", func(t *testing.T) {
+		p := fixture.NewPDP(fixture.PDPVuln{})
+		p.DiscoveryPDP = "http://127.0.0.1:1"
+		defer p.Close()
+		expect(t, mb20, pdpTarget(t, p), check.Pass)
+	})
 	t.Run("unreachable PDP is an error", func(t *testing.T) {
 		expect(t, mb20, newTarget(t, &profile.Profile{PDP: profile.PDP{URL: "http://127.0.0.1:1"}}), check.Error)
 	})

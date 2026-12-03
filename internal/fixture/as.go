@@ -35,6 +35,14 @@ type ASVuln struct {
 	WrongVerifierErrorStr string // error code for a mismatch, default invalid_grant
 	// MB-11
 	PrefixRedirect bool // redirect_uri matched by prefix, not exactly
+	// MB-05 to MB-08 (CIMD)
+	FetchSpecialUse   bool // fetch client_id URLs on special-use addresses
+	FollowRedirects   bool // follow redirects when fetching the document
+	SkipClientIDCheck bool // accept a document whose client_id is not its URL
+	NoSizeLimit       bool // read documents of any size
+	// MB-19 (DCR)
+	AllowHTTPRedirect bool   // register plain-http redirect_uris on remote hosts
+	DCRErrorStr       string // error code for a bad redirect_uri, default invalid_redirect_uri
 }
 
 type code struct {
@@ -119,6 +127,8 @@ func (a *AS) client(id string) *ASClient {
 			return c
 		}
 	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
 	return a.Clients[id]
 }
 

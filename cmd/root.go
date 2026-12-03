@@ -42,6 +42,7 @@ type flags struct {
 	resource string
 	listen   string
 	run      string
+	runLimit time.Duration
 	loginURL string
 	url      string
 }
@@ -126,6 +127,7 @@ not own.`,
 	}
 	client.Flags().StringVar(&fl.listen, "listen", "", "address for the hostile server (default 127.0.0.1:8443)")
 	client.Flags().StringVar(&fl.run, "run", "", "command that makes the client connect once; {url} is the hostile MCP URL")
+	client.Flags().DurationVar(&fl.runLimit, "run-timeout", 30*time.Second, "time limit for one run of the --run command")
 	client.Flags().StringVar(&fl.loginURL, "login-url", "", "URL that starts a login at a web client; mustbreak acts as the browser")
 
 	pdp := &cobra.Command{
@@ -174,7 +176,8 @@ func run(ctx context.Context, w, errw io.Writer, role check.Role, fl flags) erro
 
 	limit := 2 * time.Minute
 	if role == check.RoleClient {
-		limit = 4*t.Wait + time.Minute
+		// The longest client case makes six attempts.
+		limit = 6*(fl.runLimit+t.Wait) + time.Minute
 	}
 	var progress func(check.Outcome)
 	if !fl.json {
@@ -302,7 +305,7 @@ func setup(role check.Role, p *profile.Profile, fl flags, errw io.Writer) (*chec
 		case p.Client.LoginURL != "":
 			t.Driver = hostile.Browser{LoginURL: p.Client.LoginURL, HTTP: hc}
 		case p.Client.Run != "":
-			t.Driver = hostile.Command{Line: p.Client.Run, Log: logWriter(fl.verbose, errw)}
+			t.Driver = hostile.Command{Line: p.Client.Run, Timeout: fl.runLimit, Log: logWriter(fl.verbose, errw)}
 		default:
 			t.Driver = hostile.Manual{Out: errw, Wait: t.Wait}
 		}

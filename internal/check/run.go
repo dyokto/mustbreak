@@ -46,6 +46,12 @@ func runOne(ctx context.Context, c Case, t *Target, limit time.Duration) (res Re
 	case res = <-done:
 		return res
 	case <-ctx.Done():
+		// Give the case a moment to stop, so it cannot change shared state
+		// (the hostile server's scenario) under the next one.
+		select {
+		case <-done:
+		case <-time.After(10 * time.Second):
+		}
 		return Result{Status: Error, Detail: fmt.Sprintf("case did not finish within %s", limit)}
 	}
 }

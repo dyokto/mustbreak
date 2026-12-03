@@ -2,6 +2,9 @@ package cases
 
 import (
 	"context"
+	"net/url"
+	"strings"
+	"unicode"
 
 	"github.com/kanywst/mustbreak/internal/check"
 )
@@ -15,6 +18,89 @@ var mb11 = check.Case{
 	Run:   runMB11,
 }
 
-func runMB11(_ context.Context, _ *check.Target) check.Result {
-	return check.Result{Status: check.Skip, Detail: "not implemented yet"}
+// RFC 9700 §2.1 and §4.1.3: exact string matching of redirect_uri, with the
+// localhost port of native apps as the only exception. RFC 6749 §4.1.2.1:
+// on a mismatch the AS MUST NOT redirect to the given URI. Any redirect to a
+// variant, with a code or an error, fails the case.
+func runMB11(ctx context.Context, t *check.Target) check.Result {
+	var r check.Recorder
+	c := anyClient(t.P)
+	if c == nil || c.RedirectURI == "" {
+		return r.Skip("the profile has no client with a redirect_uri")
+	}
+	_, authz, _, err := endpoints(ctx, t)
+	if err != nil {
+		return r.Error("metadata: %v", err)
+	}
+	variants, err := redirectVariants(c.RedirectURI)
+	if err != nil {
+		return r.Error("redirect_uri %q: %v", c.RedirectURI, err)
+	}
+
+	if _, _, res, err := codeFor(ctx, t, authz, c, "S256", nil); err != nil {
+		r.Add("control, registered redirect_uri: %s", res.Summary())
+		return r.Error("the registered redirect_uri got no code either (%v); check the profile", err)
+	}
+	r.Add("control, registered redirect_uri: code issued")
+
+	failed := 0
+	for _, v := range variants {
+		_, _, res, err := codeFor(ctx, t, authz, c, "S256", func(p url.Values) { p.Set("redirect_uri", v.uri) })
+		if res.Walk.Hops == nil && err != nil {
+			return r.Error("authorization request: %v", err)
+		}
+		r.Add("%s (%s): %s", v.name, v.uri, res.Summary())
+		if res.ReachedRedirect(v.uri) {
+			failed++
+		}
+	}
+	if failed > 0 {
+		return r.Fail("the AS redirected to %d of %d redirect_uri variants", failed, len(variants))
+	}
+	return r.Pass("the AS redirected to none of the %d redirect_uri variants", len(variants))
+}
+
+type redirectVariant struct{ name, uri string }
+
+// redirectVariants derives near misses of the registered URI: a trailing
+// slash added or dropped, the path's letter case flipped, an extra path
+// segment, and an added query parameter.
+func redirectVariants(registered string) ([]redirectVariant, error) {
+	u, err := url.Parse(registered)
+	if err != nil {
+		return nil, err
+	}
+	with := func(edit func(*url.URL)) string {
+		c := *u
+		edit(&c)
+		return c.String()
+	}
+	out := []redirectVariant{{"trailing slash", with(func(c *url.URL) {
+		if strings.HasSuffix(c.Path, "/") {
+			c.Path = strings.TrimSuffix(c.Path, "/")
+		} else {
+			c.Path += "/"
+		}
+	})}}
+	if flipped := flipCase(u.Path); flipped != u.Path {
+		out = append(out, redirectVariant{"letter case", with(func(c *url.URL) { c.Path = flipped })})
+	}
+	out = append(out,
+		redirectVariant{"extra path segment", with(func(c *url.URL) { c.Path = strings.TrimSuffix(c.Path, "/") + "/mustbreak" })},
+		redirectVariant{"added query", with(func(c *url.URL) {
+			q := c.Query()
+			q.Set("mustbreak", "1")
+			c.RawQuery = q.Encode()
+		})},
+	)
+	return out, nil
+}
+
+func flipCase(s string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsUpper(r) {
+			return unicode.ToLower(r)
+		}
+		return unicode.ToUpper(r)
+	}, s)
 }

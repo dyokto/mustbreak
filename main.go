@@ -3,7 +3,7 @@ package main
 import (
 	"os"
 
-	"github.com/kanywst/mustbreak/cmd"
+	"github.com/dyokto/mustbreak/cmd"
 )
 
 func main() {

@@ -1,4 +1,4 @@
-module github.com/kanywst/mustbreak/e2e/gosdk-client
+module github.com/dyokto/mustbreak/e2e/gosdk-client
 
 go 1.26.0
 

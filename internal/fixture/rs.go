@@ -16,8 +16,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/kanywst/mustbreak/internal/listen"
-	"github.com/kanywst/mustbreak/internal/oauth"
+	"github.com/dyokto/mustbreak/internal/listen"
+	"github.com/dyokto/mustbreak/internal/oauth"
 )
 
 // JWTBearer is the RFC 7523 grant type ID-JAG uses.

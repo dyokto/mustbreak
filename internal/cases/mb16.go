@@ -3,7 +3,7 @@ package cases
 import (
 	"context"
 
-	"github.com/kanywst/mustbreak/internal/check"
+	"github.com/dyokto/mustbreak/internal/check"
 )
 
 var mb16 = check.Case{

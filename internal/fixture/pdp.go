@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 
-	"github.com/kanywst/mustbreak/internal/listen"
+	"github.com/dyokto/mustbreak/internal/listen"
 )
 
 // PDPVuln switches off one AuthZEN refusal each.

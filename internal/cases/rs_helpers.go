@@ -8,9 +8,9 @@ import (
 	"net/http"
 	"net/url"
 
-	"github.com/kanywst/mustbreak/internal/check"
-	"github.com/kanywst/mustbreak/internal/mcp"
-	"github.com/kanywst/mustbreak/internal/oauth"
+	"github.com/dyokto/mustbreak/internal/check"
+	"github.com/dyokto/mustbreak/internal/mcp"
+	"github.com/dyokto/mustbreak/internal/oauth"
 )
 
 // rsDefaultOther is the resource a wrong-audience token is asked for when

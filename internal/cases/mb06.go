@@ -4,7 +4,7 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/kanywst/mustbreak/internal/check"
+	"github.com/dyokto/mustbreak/internal/check"
 )
 
 var mb06 = check.Case{

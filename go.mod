@@ -1,4 +1,4 @@
-module github.com/kanywst/mustbreak
+module github.com/dyokto/mustbreak
 
 go 1.26.0
 

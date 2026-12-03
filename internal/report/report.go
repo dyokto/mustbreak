@@ -7,7 +7,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/kanywst/mustbreak/internal/check"
+	"github.com/dyokto/mustbreak/internal/check"
 )
 
 // Schema names the JSON shape; bump it on a breaking change.

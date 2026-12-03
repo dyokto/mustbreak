@@ -7,10 +7,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/kanywst/mustbreak/internal/hostile"
-	"github.com/kanywst/mustbreak/internal/listen"
-	"github.com/kanywst/mustbreak/internal/oauth"
-	"github.com/kanywst/mustbreak/internal/profile"
+	"github.com/dyokto/mustbreak/internal/hostile"
+	"github.com/dyokto/mustbreak/internal/listen"
+	"github.com/dyokto/mustbreak/internal/oauth"
+	"github.com/dyokto/mustbreak/internal/profile"
 )
 
 // Target is everything a case can reach: the profile, an HTTP client that

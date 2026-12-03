@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/kanywst/mustbreak/internal/listen"
-	"github.com/kanywst/mustbreak/internal/mcp"
-	"github.com/kanywst/mustbreak/internal/oauth"
+	"github.com/dyokto/mustbreak/internal/listen"
+	"github.com/dyokto/mustbreak/internal/mcp"
+	"github.com/dyokto/mustbreak/internal/oauth"
 )
 
 // A client that sends its version only in the initialize params (as the

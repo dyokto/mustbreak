@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/kanywst/mustbreak/internal/check"
-	"github.com/kanywst/mustbreak/internal/fixture"
+	"github.com/dyokto/mustbreak/internal/check"
+	"github.com/dyokto/mustbreak/internal/fixture"
 )
 
 func TestMB11(t *testing.T) {

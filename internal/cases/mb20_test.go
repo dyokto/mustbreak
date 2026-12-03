@@ -3,9 +3,9 @@ package cases
 import (
 	"testing"
 
-	"github.com/kanywst/mustbreak/internal/check"
-	"github.com/kanywst/mustbreak/internal/fixture"
-	"github.com/kanywst/mustbreak/internal/profile"
+	"github.com/dyokto/mustbreak/internal/check"
+	"github.com/dyokto/mustbreak/internal/fixture"
+	"github.com/dyokto/mustbreak/internal/profile"
 )
 
 func pdpTarget(t *testing.T, p *fixture.PDP) *check.Target {

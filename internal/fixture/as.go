@@ -12,8 +12,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/kanywst/mustbreak/internal/listen"
-	"github.com/kanywst/mustbreak/internal/oauth"
+	"github.com/dyokto/mustbreak/internal/listen"
+	"github.com/dyokto/mustbreak/internal/oauth"
 )
 
 // ASClient is a client registered at the fixture AS.

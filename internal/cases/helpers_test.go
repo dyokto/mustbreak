@@ -7,11 +7,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/kanywst/mustbreak/internal/check"
-	"github.com/kanywst/mustbreak/internal/fixture"
-	"github.com/kanywst/mustbreak/internal/listen"
-	"github.com/kanywst/mustbreak/internal/oauth"
-	"github.com/kanywst/mustbreak/internal/profile"
+	"github.com/dyokto/mustbreak/internal/check"
+	"github.com/dyokto/mustbreak/internal/fixture"
+	"github.com/dyokto/mustbreak/internal/listen"
+	"github.com/dyokto/mustbreak/internal/oauth"
+	"github.com/dyokto/mustbreak/internal/profile"
 )
 
 // newTarget builds a Target the way cmd does, with a short Wait.

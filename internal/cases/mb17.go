@@ -4,9 +4,9 @@ import (
 	"context"
 	"strings"
 
-	"github.com/kanywst/mustbreak/internal/check"
-	"github.com/kanywst/mustbreak/internal/hostile"
-	"github.com/kanywst/mustbreak/internal/oauth"
+	"github.com/dyokto/mustbreak/internal/check"
+	"github.com/dyokto/mustbreak/internal/hostile"
+	"github.com/dyokto/mustbreak/internal/oauth"
 )
 
 var mb17 = check.Case{

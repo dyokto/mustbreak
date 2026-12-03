@@ -13,8 +13,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/kanywst/mustbreak/internal/listen"
-	"github.com/kanywst/mustbreak/internal/oauth"
+	"github.com/dyokto/mustbreak/internal/listen"
+	"github.com/dyokto/mustbreak/internal/oauth"
 )
 
 // MCPPath is where the hostile MCP server lives. Point the client at

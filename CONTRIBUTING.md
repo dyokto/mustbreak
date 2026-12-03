@@ -7,7 +7,7 @@ Bug reports and patches are welcome. For a suspected vulnerability in mustbreak,
 Go 1.26+ is the only prerequisite for the unit tests. `make e2e` also needs docker on Linux (or a local dex binary, see `e2e/run.sh`).
 
 ```bash
-git clone https://github.com/kanywst/mustbreak
+git clone https://github.com/dyokto/mustbreak
 cd mustbreak
 make test
 ```

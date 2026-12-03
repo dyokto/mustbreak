@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/kanywst/mustbreak/internal/check"
-	"github.com/kanywst/mustbreak/internal/fixture"
+	"github.com/dyokto/mustbreak/internal/check"
+	"github.com/dyokto/mustbreak/internal/fixture"
 )
 
 // dropLoginHop sends every request bad() picks to a login hop that drops

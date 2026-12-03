@@ -15,6 +15,35 @@ var mb07 = check.Case{
 	Run:   runMB07,
 }
 
-func runMB07(_ context.Context, _ *check.Target) check.Result {
-	return check.Result{Status: check.Skip, Detail: "not implemented yet"}
+// CIMD §4: the document's client_id MUST match the URL it was fetched from,
+// by simple string comparison. §6.1: when the document is invalid the AS
+// MUST NOT redirect to the client. A redirect there, with a code or an
+// error, fails the case.
+func runMB07(ctx context.Context, t *check.Target) check.Result {
+	var r check.Recorder
+	authz, stop := cimdSetup(ctx, t, &r)
+	if stop != nil {
+		return *stop
+	}
+	if _, stop := cimdControl(ctx, t, &r, authz, "/mb-07/control"); stop != nil {
+		return *stop
+	}
+
+	id := t.PublicURL + "/mb-07/client.json"
+	redirect := t.PublicURL + "/mb-07/callback"
+	claimed := t.PublicURL + "/mb-07/other.json"
+	cimdServe(t, "/mb-07/client.json", cimdDoc(claimed, redirect))
+
+	res, err := cimdAuthorize(ctx, t, authz, id, redirect)
+	if err != nil {
+		return r.Error("authorization request: %v", err)
+	}
+	r.Add("client_id=%s, document says client_id=%s: %s", id, claimed, res.Summary())
+	if !cimdFetched(ctx, t, "/mb-07/client.json") {
+		return r.Error("the AS never fetched %s, so nothing can be concluded", id)
+	}
+	if res.ReachedRedirect(redirect) {
+		return r.Fail("the AS redirected to the client of a document whose client_id is %s", claimed)
+	}
+	return r.Pass("the AS fetched the document and did not redirect to its client")
 }

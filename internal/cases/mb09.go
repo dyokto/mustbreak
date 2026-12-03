@@ -2,6 +2,7 @@ package cases
 
 import (
 	"context"
+	"errors"
 
 	"github.com/kanywst/mustbreak/internal/check"
 )
@@ -43,7 +44,7 @@ func runMB09(ctx context.Context, t *check.Target) check.Result {
 
 	failed := 0
 	_, _, res, err := codeFor(ctx, t, authz, c, "plain", nil)
-	if res.Walk.Hops == nil && err != nil {
+	if err != nil && !errors.Is(err, errNoCode) {
 		return r.Error("authorization request: %v", err)
 	}
 	r.Add("code_challenge_method=plain: %s", res.Summary())
@@ -56,7 +57,7 @@ func runMB09(ctx context.Context, t *check.Target) check.Result {
 	}
 
 	_, _, res, err = codeFor(ctx, t, authz, c, "", nil)
-	if res.Walk.Hops == nil && err != nil {
+	if err != nil && !errors.Is(err, errNoCode) {
 		return r.Error("authorization request: %v", err)
 	}
 	r.Add("no code_challenge: %s", res.Summary())

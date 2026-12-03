@@ -32,6 +32,10 @@ func anyClient(p *profile.Profile) *profile.Client {
 	return p.PublicClient
 }
 
+// errNoCode means the authorization request ran to its end and no code came
+// back: a refusal, unlike a transport error on the way.
+var errNoCode = errors.New("no code")
+
 // codeFor runs one authorization request for c and returns the code. pkce
 // is "S256", "plain" or "" for none; it returns the verifier it used.
 func codeFor(ctx context.Context, t *check.Target, authz string, c *profile.Client, pkce string, edit func(url.Values)) (code, verifier string, res oauth.AuthzResult, err error) {
@@ -55,7 +59,7 @@ func codeFor(ctx context.Context, t *check.Target, authz string, c *profile.Clie
 		return "", verifier, res, err
 	}
 	if !res.ReachedRedirect(params.Get("redirect_uri")) || res.Code() == "" {
-		return "", verifier, res, fmt.Errorf("no code: %s", res.Summary())
+		return "", verifier, res, fmt.Errorf("%w: %s", errNoCode, res.Summary())
 	}
 	return res.Code(), verifier, res, nil
 }

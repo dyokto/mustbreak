@@ -35,6 +35,7 @@ type ASVuln struct {
 	WrongVerifierErrorStr string // error code for a mismatch, default invalid_grant
 	// MB-11
 	PrefixRedirect bool // redirect_uri matched by prefix, not exactly
+	FoldCase       bool // redirect_uri compared case-insensitively
 	// MB-05 to MB-08 (CIMD)
 	FetchSpecialUse   bool // fetch client_id URLs on special-use addresses
 	FollowRedirects   bool // follow redirects when fetching the document
@@ -67,6 +68,26 @@ type AS struct {
 
 	mu    sync.Mutex
 	codes map[string]*code
+	wrap  func(http.Handler) http.Handler
+}
+
+// Wrap puts mw in front of every request, so a test can make the AS end on
+// a login page or drop a connection without a knob for each.
+func (a *AS) Wrap(mw func(http.Handler) http.Handler) {
+	a.mu.Lock()
+	a.wrap = mw
+	a.mu.Unlock()
+}
+
+func (a *AS) serve(w http.ResponseWriter, r *http.Request) {
+	a.mu.Lock()
+	mw := a.wrap
+	a.mu.Unlock()
+	if mw != nil {
+		mw(a.Mux).ServeHTTP(w, r)
+		return
+	}
+	a.Mux.ServeHTTP(w, r)
 }
 
 // Public and Confidential are the clients NewAS registers.
@@ -90,7 +111,7 @@ func NewAS(v ASVuln) *AS {
 	a.Mux.HandleFunc("/.well-known/oauth-authorization-server", a.metadata)
 	a.Mux.HandleFunc("/authorize", a.authorize)
 	a.Mux.HandleFunc("/token", a.token)
-	a.Server = httptest.NewServer(a.Mux)
+	a.Server = httptest.NewServer(http.HandlerFunc(a.serve))
 	return a
 }
 
@@ -114,7 +135,7 @@ func (a *AS) metadata(w http.ResponseWriter, _ *http.Request) {
 
 func (a *AS) redirectOK(c *ASClient, uri string) bool {
 	for _, r := range c.RedirectURIs {
-		if r == uri || (a.Vuln.PrefixRedirect && strings.HasPrefix(uri, r)) {
+		if r == uri || (a.Vuln.PrefixRedirect && strings.HasPrefix(uri, r)) || (a.Vuln.FoldCase && strings.EqualFold(r, uri)) {
 			return true
 		}
 	}

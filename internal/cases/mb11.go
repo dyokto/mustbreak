@@ -2,6 +2,7 @@ package cases
 
 import (
 	"context"
+	"errors"
 	"net/url"
 	"strings"
 	"unicode"
@@ -46,7 +47,7 @@ func runMB11(ctx context.Context, t *check.Target) check.Result {
 	failed := 0
 	for _, v := range variants {
 		_, _, res, err := codeFor(ctx, t, authz, c, "S256", func(p url.Values) { p.Set("redirect_uri", v.uri) })
-		if res.Walk.Hops == nil && err != nil {
+		if err != nil && !errors.Is(err, errNoCode) {
 			return r.Error("authorization request: %v", err)
 		}
 		r.Add("%s (%s): %s", v.name, v.uri, res.Summary())

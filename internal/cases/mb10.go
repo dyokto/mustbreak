@@ -2,6 +2,7 @@ package cases
 
 import (
 	"context"
+	"errors"
 
 	"github.com/kanywst/mustbreak/internal/check"
 	"github.com/kanywst/mustbreak/internal/oauth"
@@ -73,6 +74,9 @@ func runMB10(ctx context.Context, t *check.Target) check.Result {
 	// Verifier for a code issued without a challenge (PKCE downgrade). An AS
 	// that refuses to issue such a code has nothing to downgrade.
 	code, _, res, err := codeFor(ctx, t, authz, c, "", nil)
+	if err != nil && !errors.Is(err, errNoCode) {
+		return r.Error("authorization request without code_challenge: %v", err)
+	}
 	if err != nil {
 		r.Add("code without code_challenge: not issued (%s), downgrade not possible", res.Summary())
 	} else {

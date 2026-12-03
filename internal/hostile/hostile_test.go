@@ -8,6 +8,7 @@ import (
 
 	"github.com/kanywst/mustbreak/internal/listen"
 	"github.com/kanywst/mustbreak/internal/mcp"
+	"github.com/kanywst/mustbreak/internal/oauth"
 )
 
 // A client that sends its version only in the initialize params (as the
@@ -32,5 +33,19 @@ func TestInitializeEchoesProtocolVersion(t *testing.T) {
 	}
 	if err := json.Unmarshal(r.Result, &res); err != nil || res.ProtocolVersion != "2025-06-18" {
 		t.Fatalf("got %q (%v)", res.ProtocolVersion, err)
+	}
+}
+
+func TestTokenChecksPKCE(t *testing.T) {
+	if !pkceOK(Authz{}, "") || !pkceOK(Authz{}, "x") {
+		t.Fatal("no challenge: any request is fine")
+	}
+	v, ch := oauth.PKCE()
+	a := Authz{Challenge: ch, Method: "S256"}
+	if !pkceOK(a, v) || pkceOK(a, "") || pkceOK(a, v+"x") {
+		t.Fatal("S256")
+	}
+	if !pkceOK(Authz{Challenge: "abc", Method: "plain"}, "abc") || pkceOK(Authz{Challenge: "abc", Method: "plain"}, "abd") {
+		t.Fatal("plain")
 	}
 }

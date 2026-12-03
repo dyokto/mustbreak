@@ -4,6 +4,8 @@
 package hostile
 
 import (
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"net/url"
@@ -59,6 +61,9 @@ type Authz struct {
 	State       string
 	Nonce       string
 	Code        string
+	// Challenge and Method are the PKCE code_challenge the client sent.
+	Challenge string
+	Method    string
 	// Response is the full redirect the server sent (or would have sent).
 	Response string
 }
@@ -72,6 +77,7 @@ type Server struct {
 	authz    []Authz
 	codes    map[string]Authz
 	redeemed []string
+	issued   []string
 	tokens   map[string]bool
 	userinfo int
 	mcpOK    int
@@ -99,7 +105,7 @@ func (s *Server) Set(sc Scenario) {
 	}
 	s.mu.Lock()
 	s.sc = sc
-	s.authz, s.redeemed, s.userinfo, s.mcpOK = nil, nil, 0, 0
+	s.authz, s.redeemed, s.issued, s.userinfo, s.mcpOK = nil, nil, nil, 0, 0
 	s.codes, s.tokens = map[string]Authz{}, map[string]bool{}
 	s.mu.Unlock()
 	s.L.Reset()
@@ -118,6 +124,15 @@ func (s *Server) Redeemed() []string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return append([]string(nil), s.redeemed...)
+}
+
+// Issued returns the codes that were exchanged for a token: presented with
+// the right code_verifier when the authorization request carried a
+// challenge.
+func (s *Server) Issued() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]string(nil), s.issued...)
 }
 
 // UserinfoCalls is how many times /userinfo answered with a valid token.
@@ -243,6 +258,7 @@ func (s *Server) authorize(w http.ResponseWriter, r *http.Request) {
 	a := Authz{
 		ClientID: q.Get("client_id"), RedirectURI: q.Get("redirect_uri"),
 		State: q.Get("state"), Nonce: q.Get("nonce"), Code: "mb-" + oauth.Random(12),
+		Challenge: q.Get("code_challenge"), Method: q.Get("code_challenge_method"),
 	}
 	if a.RedirectURI == "" {
 		http.Error(w, "redirect_uri is required", http.StatusBadRequest)
@@ -293,7 +309,7 @@ func (s *Server) token(w http.ResponseWriter, r *http.Request) {
 	}
 	a, ok := s.codes[code]
 	s.mu.Unlock()
-	if r.PostForm.Get("grant_type") != "authorization_code" || !ok {
+	if r.PostForm.Get("grant_type") != "authorization_code" || !ok || !pkceOK(a, r.PostForm.Get("code_verifier")) {
 		listen.JSON(w, 400, map[string]any{"error": "invalid_grant"})
 		return
 	}
@@ -309,10 +325,29 @@ func (s *Server) token(w http.ResponseWriter, r *http.Request) {
 	})
 	s.mu.Lock()
 	s.tokens[at] = true
+	s.issued = append(s.issued, code)
 	s.mu.Unlock()
 	listen.JSON(w, 200, map[string]any{
 		"access_token": at, "token_type": "Bearer", "expires_in": 600, "scope": "openid mcp", "id_token": idt,
 	})
+}
+
+// pkceOK checks the verifier the way an honest AS would (RFC 7636 §4.6), so
+// a client that relies on PKCE against a swapped response (RFC 9700 §4.7.1)
+// is not blamed for a code the real AS would never have exchanged.
+func pkceOK(a Authz, verifier string) bool {
+	if a.Challenge == "" {
+		return true
+	}
+	if verifier == "" {
+		return false
+	}
+	want := verifier
+	if a.Method != "plain" {
+		sum := sha256.Sum256([]byte(verifier))
+		want = base64.RawURLEncoding.EncodeToString(sum[:])
+	}
+	return want == a.Challenge
 }
 
 func (s *Server) bearer(r *http.Request) bool {

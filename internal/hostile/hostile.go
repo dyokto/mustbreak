@@ -380,6 +380,9 @@ func (s *Server) mcp(w http.ResponseWriter, r *http.Request) {
 	var msg struct {
 		ID     json.RawMessage `json:"id"`
 		Method string          `json:"method"`
+		Params struct {
+			ProtocolVersion string `json:"protocolVersion"`
+		} `json:"params"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&msg); err != nil {
 		w.WriteHeader(http.StatusBadRequest)
@@ -393,7 +396,8 @@ func (s *Server) mcp(w http.ResponseWriter, r *http.Request) {
 	switch msg.Method {
 	case "initialize":
 		result = map[string]any{
-			"protocolVersion": r.Header.Get("MCP-Protocol-Version"),
+			// Echo the client's version: the hostile server agrees to anything.
+			"protocolVersion": msg.Params.ProtocolVersion,
 			"capabilities":    map[string]any{"tools": map[string]any{}},
 			"serverInfo":      map[string]any{"name": "mustbreak", "version": "0"},
 		}

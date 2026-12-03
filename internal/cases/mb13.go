@@ -19,11 +19,17 @@ var mb13 = check.Case{
 // RFC 9207 §2.4: a response whose iss does not match the expected issuer by
 // simple string comparison, or that lacks iss from an AS that supports it,
 // MUST be rejected before the code goes to any token endpoint. The MCP
-// table makes the metadata flag the source of "supports".
+// table makes the metadata flag the source of "supports" and binds every
+// MCP client. RFC 9207 itself binds only clients that implement it, so a
+// web client driven through --login-url is tested only when the profile
+// says it does (client.rfc9207).
 func runMB13(ctx context.Context, t *check.Target) check.Result {
 	var r check.Recorder
 	if why := clientReady(t); why != "" {
 		return r.Skip("%s", why)
+	}
+	if _, ok := t.Driver.(hostile.BrowserDriver); ok && !t.P.Client.RFC9207 {
+		return r.Skip("RFC 9207 binds only clients that implement it; set client.rfc9207 in the profile if this one does (MCP clients, driven with --run, are always bound)")
 	}
 	clientAttempt(ctx, t, &r, "control, correct iss", hostile.Scenario{AdvertiseIss: true})
 	if !clientRedeemed(ctx, t) {
@@ -42,7 +48,13 @@ func runMB13(ctx context.Context, t *check.Target) check.Result {
 	}
 	failed := 0
 	for _, v := range variants {
+		if ctx.Err() != nil {
+			return r.Error("%v", ctx.Err())
+		}
 		clientAttempt(ctx, t, &r, v.label, v.sc)
+		if !clientReachedAuthorize(t) {
+			return r.Error("the attempt with %s never reached the authorization endpoint", v.label)
+		}
 		if clientRedeemed(ctx, t) {
 			r.Add("%s: code sent to the token endpoint", v.label)
 			failed++

@@ -100,3 +100,22 @@ func cimdControl(ctx context.Context, t *check.Target, r *check.Recorder, authz,
 	}
 	return res, nil
 }
+
+// cimdRefusal decides whether the AS refused a bad document, given how the
+// control with a valid one ended. When the control redirected to its
+// client, refusing means not redirecting (CIMD §6.1 forbids it even with an
+// error). When the control ended on a page (a login form), only an error
+// status reads as a refusal; another page cannot be told apart from the
+// login, so the case cannot decide.
+func cimdRefusal(control, attack oauth.AuthzResult, redirect string) (refused, decided bool) {
+	if attack.ReachedRedirect(redirect) {
+		return false, true
+	}
+	if control.RedirectedTo != "" {
+		return true, true
+	}
+	if attack.RedirectedTo == "" && attack.Walk.Status >= 400 {
+		return true, true
+	}
+	return false, false
+}

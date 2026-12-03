@@ -30,7 +30,8 @@ func runMB08(ctx context.Context, t *check.Target) check.Result {
 	if stop != nil {
 		return *stop
 	}
-	if _, stop := cimdControl(ctx, t, &r, authz, "/mb-08/control"); stop != nil {
+	control, stop := cimdControl(ctx, t, &r, authz, "/mb-08/control")
+	if stop != nil {
 		return *stop
 	}
 
@@ -48,11 +49,12 @@ func runMB08(ctx context.Context, t *check.Target) check.Result {
 	if !cimdFetched(ctx, t, "/mb-08/client.json") {
 		return r.Error("the AS never fetched %s, so nothing can be concluded", id)
 	}
-	if res.ReachedRedirect(redirect) {
-		return r.Fail("the AS redirected to the client of a %d KB document", cimdLargeDoc>>10)
-	}
-	if cimdAccepted(res, redirect) {
-		return r.Fail("the AS treated the %d KB document like the valid control (%s)", cimdLargeDoc>>10, res.Summary())
+	refused, decided := cimdRefusal(control, res, redirect)
+	switch {
+	case !decided:
+		return r.Error("the AS ended on a page for the valid document and on another page for this one (%s); mustbreak cannot tell a refusal from the login", res.Summary())
+	case !refused:
+		return r.Fail("the AS took the client of a %d KB document", cimdLargeDoc>>10)
 	}
 	return r.Pass("the AS refused the %d KB document it accepted when small", cimdLargeDoc>>10)
 }

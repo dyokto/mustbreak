@@ -79,3 +79,26 @@ func TestTransportErrorIsNotARefusal(t *testing.T) {
 		expect(t, mb10, newTarget(t, asProfile(a)), check.Error)
 	})
 }
+
+// cimdPageTarget is cimdTarget with an AS that ends on a login page.
+func cimdPageTarget(t *testing.T, v fixture.ASVuln) *check.Target {
+	t.Helper()
+	a := fixture.NewAS(v)
+	t.Cleanup(a.Close)
+	a.EnableCIMD("localhost")
+	loginPage(a)
+	tg := newTarget(t, asProfile(a))
+	l := withListener(t, tg, true)
+	tg.PublicURL = strings.Replace(l.URL(), "127.0.0.1", "localhost", 1)
+	return tg
+}
+
+// When the valid document ends on a login page, an error status is a
+// refusal and another page cannot be read either way.
+func TestCIMDLoginPage(t *testing.T) {
+	for _, c := range []check.Case{mb07, mb08} {
+		expect(t, c, cimdPageTarget(t, fixture.ASVuln{}), check.Pass)
+	}
+	expect(t, mb07, cimdPageTarget(t, fixture.ASVuln{SkipClientIDCheck: true}), check.Error)
+	expect(t, mb08, cimdPageTarget(t, fixture.ASVuln{NoSizeLimit: true}), check.Error)
+}

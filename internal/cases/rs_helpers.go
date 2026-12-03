@@ -117,16 +117,24 @@ func rsControl(ctx context.Context, t *check.Target, r *check.Recorder) (string,
 }
 
 // rsVerdict turns one refused-or-not status into a line and a fail flag.
-// 401 is required (MCP "Token Handling": invalid tokens MUST receive 401).
-func rsVerdict(r *check.Recorder, label string, status int) bool {
+// An MCP server must answer 401 (MCP "Token Handling": invalid tokens MUST
+// receive 401). For any other API (rs.request: get) the specs cited only
+// say the token must not be accepted, so any 4xx is a refusal.
+func rsVerdict(t *check.Target, r *check.Recorder, label string, status int) bool {
 	switch {
 	case status == http.StatusUnauthorized:
 		r.Add("%s: HTTP 401", label)
 		return false
 	case status >= 200 && status < 300:
 		r.Add("%s: HTTP %d, served", label, status)
+	case !rsMCP(t) && status >= 400 && status < 500:
+		r.Add("%s: HTTP %d, refused (not an MCP server, so 401 is not required)", label, status)
+		return false
 	default:
 		r.Add("%s: HTTP %d, not served but not the 401 required", label, status)
 	}
 	return true
 }
+
+// rsMCP reports whether the resource is called as an MCP server.
+func rsMCP(t *check.Target) bool { return t.P.RS.Request == "" || t.P.RS.Request == "mcp" }

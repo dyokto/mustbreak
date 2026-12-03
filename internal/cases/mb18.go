@@ -61,12 +61,12 @@ func runMB18(ctx context.Context, t *check.Target) check.Result {
 		if err != nil {
 			return r.Error("%s: %v", v.label, err)
 		}
-		if rsVerdict(&r, v.label, status) {
+		if rsVerdict(t, &r, v.label, status) {
 			failed++
 		}
 	}
 	if failed > 0 {
-		return r.Fail("%d of %d forged tokens were not refused with 401", failed, len(vs))
+		return r.Fail("%d of %d forged tokens were not refused as required", failed, len(vs))
 	}
-	return r.Pass("all %d forged tokens were refused with 401", len(vs))
+	return r.Pass("all %d forged tokens were refused", len(vs))
 }

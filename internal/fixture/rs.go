@@ -118,12 +118,22 @@ type RSVuln struct {
 	OpaqueRejectAll bool // control failure: no token is ever served
 }
 
+// RSConfig is how the RS is set up, not a weakness.
+type RSConfig struct {
+	// Audience is an aud the RS accepts besides its resource URL, as when an
+	// RS is configured with an API identifier.
+	Audience string
+	// RefuseStatus answers refused tokens with this instead of 401.
+	RefuseStatus int
+}
+
 // RS is an MCP server protected by TokenAS's tokens. tools/call calls
 // Upstream with its own credential.
 type RS struct {
 	Server   *httptest.Server
 	AS       *TokenAS
 	Vuln     RSVuln
+	Config   RSConfig
 	Upstream string
 }
 
@@ -182,7 +192,7 @@ func (s *RS) valid(tok string) bool {
 		return true
 	}
 	for _, a := range j.Audiences() {
-		if a == s.Resource() {
+		if a == s.Resource() || (s.Config.Audience != "" && a == s.Config.Audience) {
 			return true
 		}
 	}
@@ -193,7 +203,11 @@ func (s *RS) mcp(w http.ResponseWriter, r *http.Request) {
 	tok, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 	if !s.valid(tok) {
 		w.Header().Set("WWW-Authenticate", `Bearer error="invalid_token"`)
-		w.WriteHeader(http.StatusUnauthorized)
+		status := http.StatusUnauthorized
+		if s.Config.RefuseStatus != 0 {
+			status = s.Config.RefuseStatus
+		}
+		w.WriteHeader(status)
 		return
 	}
 	if r.Method == http.MethodGet {

@@ -55,3 +55,26 @@ func TestMB03StaticTokens(t *testing.T) {
 func TestMB03Skips(t *testing.T) {
 	expect(t, mb03, newTarget(t, &profile.Profile{Resource: "http://127.0.0.1:1/mcp"}), check.Skip)
 }
+
+// An AS that ignores resource and stamps the RS's configured audience on
+// every token makes the RS right to accept the "wrong" one.
+func TestMB03ConfiguredAudience(t *testing.T) {
+	as, rs, p := rsFixture(t, fixture.RSVuln{})
+	as.FixedAud = "api://mcp"
+	rs.Config.Audience = "api://mcp"
+	expect(t, mb03, newTarget(t, p), check.Error)
+}
+
+// 401 is required of an MCP server only; another API may refuse with any
+// 4xx.
+func TestMB03RefusalStatus(t *testing.T) {
+	for _, tt := range []struct {
+		request string
+		want    check.Status
+	}{{"", check.Fail}, {"get", check.Pass}} {
+		_, rs, p := rsFixture(t, fixture.RSVuln{})
+		rs.Config.RefuseStatus = 403
+		p.RS.Request = tt.request
+		expect(t, mb03, newTarget(t, p), tt.want)
+	}
+}

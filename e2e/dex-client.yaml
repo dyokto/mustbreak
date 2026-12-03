@@ -1,0 +1,9 @@
+# dex as the client under test: mustbreak is the upstream OP of its oidc
+# connector, and mb-confidential is dex's own client, which receives the
+# ID Token dex builds from the upstream login.
+client:
+  downstream:
+    token_url: http://127.0.0.1:5556/dex/token
+    id: mb-confidential
+    secret: mb-confidential-secret
+    redirect_uri: https://client.mustbreak.invalid/callback

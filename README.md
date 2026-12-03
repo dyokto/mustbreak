@@ -64,6 +64,10 @@ rs:
   tokens: { valid: "...", other_resource: "..." }   # or fetched with client_credentials and `resource`
   upstream: { tool: fetch, arguments: { url: "https://mb.example/upstream" } }
 
+client:
+  rfc9207: true                    # a web client that implements RFC 9207 (MB-13)
+  downstream: { token_url: https://dex.example/token, id: app, secret: "...", redirect_uri: https://app.example/cb }   # for a client that is itself an AS (MB-17)
+
 pdp: { url: https://pdp.example, subject: { type: user, id: alice }, resource: { type: doc, id: "1" }, action: { name: read } }
 ```
 
@@ -123,8 +127,9 @@ Cases taken from fixes that already landed:
 Limits of the cases as written:
 
 - MB-05 to MB-08 need the AS to reach `mustbreak`'s listener. A compliant AS will not fetch from a special-use address, so all four need a `public_url` it will fetch from; otherwise they report `error`. For `private_url`, prefer a special-use address other than loopback (such as `host.docker.internal`): CIMD §10.7 lets a development setup fetch loopback URLs.
-- MB-01 and MB-02 need a client that starts from the resource URL (`--run` or a manual connect). With `--run`, MB-12 can only check a forged `state`; the two-session login CSRF needs `--login-url`.
-- MB-17 decides from whether the login succeeds, compared with an honest login.
+- MB-01 and MB-02 need a client that starts from the resource URL (`--run` or a manual connect). With `--run`, MB-12 can only check a forged `state`, and skips a client that sends PKCE; the two-session login CSRF needs `--login-url`. The hostile token endpoint checks PKCE, so a client protected by PKCE alone passes.
+- MB-13 skips a `--login-url` client unless the profile sets `client.rfc9207`; RFC 9207 binds only clients that implement it.
+- MB-17 fails only when the mismatched UserInfo values show up: in the page, the `--run` output, or the ID Token a `client.downstream` gets. A login that succeeds without showing them is an `error`.
 - MB-04 needs a tool that makes the server call `{public_url}/upstream`. MB-18 needs JWT access tokens.
 - MB-14 to MB-16 need the AS to trust `mustbreak` as an IdP.
 

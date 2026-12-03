@@ -35,18 +35,18 @@ func TestIDJAGSkips(t *testing.T) {
 	as := fixture.NewTokenAS()
 	defer as.Close()
 	p := &profile.Profile{Issuer: as.URL(), ConfidentialClient: &profile.Client{ID: fixture.ConfidentialID, Secret: fixture.Secret}}
-	for _, c := range []check.Case{mb14} {
+	for _, c := range []check.Case{mb14, mb15} {
 		expect(t, c, newTarget(t, p), check.Skip) // no idjag section
 	}
 	as.NoJWTBearer = true
 	p.IDJAG = &profile.IDJAG{}
-	for _, c := range []check.Case{mb14} {
+	for _, c := range []check.Case{mb14, mb15} {
 		expect(t, c, newTarget(t, p), check.Skip) // AS does not advertise jwt-bearer
 	}
 }
 
 func TestIDJAGControlFailureIsError(t *testing.T) {
-	for _, c := range []check.Case{mb14} {
+	for _, c := range []check.Case{mb14, mb15} {
 		_, tg := idjagFixture(t, fixture.IDJAGVuln{RejectEverything: true})
 		expect(t, c, tg, check.Error)
 	}
@@ -89,6 +89,24 @@ func TestMB14(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			_, tg := idjagFixture(t, tt.vuln)
 			expect(t, mb14, tg, tt.want)
+		})
+	}
+}
+
+func TestMB15(t *testing.T) {
+	tests := []struct {
+		name string
+		vuln fixture.IDJAGVuln
+		want check.Status
+	}{
+		{"compliant", fixture.IDJAGVuln{}, check.Pass},
+		{"expired accepted", fixture.IDJAGVuln{IgnoreExp: true}, check.Fail},
+		{"5xx under 60 seconds left", fixture.IDJAGVuln{RejectNearExp: true}, check.Fail},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, tg := idjagFixture(t, tt.vuln)
+			expect(t, mb15, tg, tt.want)
 		})
 	}
 }

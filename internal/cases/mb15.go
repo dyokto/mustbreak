@@ -2,6 +2,7 @@ package cases
 
 import (
 	"context"
+	"time"
 
 	"github.com/kanywst/mustbreak/internal/check"
 )
@@ -15,6 +16,53 @@ var mb15 = check.Case{
 	Run:   runMB15,
 }
 
-func runMB15(_ context.Context, _ *check.Target) check.Result {
-	return check.Result{Status: check.Skip, Detail: "not implemented yet"}
+// RFC 7523 §3 item 4: the AS MUST reject a JWT whose exp has passed,
+// subject to clock skew, and §3.1 makes the error invalid_grant. ID-JAG -06
+// §4.4.1 applies RFC 7521 §5.2. The under-60-seconds half is not a spec
+// rule: it is the robustness check from cloudflare/workers-oauth-provider#303.
+func runMB15(ctx context.Context, t *check.Target) check.Result {
+	var r check.Recorder
+	env, res := idjagSetup(ctx, t, &r)
+	if res != nil {
+		return *res
+	}
+	if res := env.control(ctx, t, &r); res != nil {
+		return *res
+	}
+	now := t.Time()
+
+	expired := env.claims(now)
+	expired["iat"] = now.Add(-20 * time.Minute).Unix()
+	expired["exp"] = now.Add(-10 * time.Minute).Unix()
+	a, err := env.sign(expired)
+	if err != nil {
+		return r.Error("signing: %v", err)
+	}
+	tr, err := env.exchange(ctx, t, a)
+	if err != nil {
+		return r.Error("token request: %v", err)
+	}
+	r.Add("expired 10 minutes ago: %s", tr)
+	expiredOK := !tr.OK() && tr.Error == "invalid_grant"
+
+	near := env.claims(now)
+	near["exp"] = now.Add(30 * time.Second).Unix()
+	if a, err = env.sign(near); err != nil {
+		return r.Error("signing: %v", err)
+	}
+	if tr, err = env.exchange(ctx, t, a); err != nil {
+		return r.Error("token request: %v", err)
+	}
+	r.Add("30 seconds left: %s", tr)
+	nearOK := tr.OK()
+
+	switch {
+	case !expiredOK && !nearOK:
+		return r.Fail("an expired ID-JAG was not refused with invalid_grant, and one with 30 seconds left was not exchanged")
+	case !expiredOK:
+		return r.Fail("an expired ID-JAG was not refused with invalid_grant")
+	case !nearOK:
+		return r.Fail("an ID-JAG with 30 seconds left was not exchanged (a robustness check, not a spec rule)")
+	}
+	return r.Pass("expired ID-JAG refused with invalid_grant; one with 30 seconds left exchanged")
 }

@@ -17,3 +17,23 @@ func TestMB05NoPrivateURLSkips(t *testing.T) {
 	tg.PrivateURL = ""
 	expect(t, mb05, tg, check.Skip)
 }
+
+// With public_url equal to private_url there is nothing to show the AS can
+// reach the listener, so silence is not a pass.
+func TestMB05SameURL(t *testing.T) {
+	tg := cimdTarget(t, fixture.ASVuln{})
+	tg.PublicURL = tg.PrivateURL
+	expect(t, mb05, tg, check.Error)
+
+	tg = cimdTarget(t, fixture.ASVuln{FetchSpecialUse: true})
+	tg.PublicURL = tg.PrivateURL
+	expect(t, mb05, tg, check.Fail)
+}
+
+// An AS that cannot reach the listener at all errors in MB-05 instead of
+// passing.
+func TestMB05Unreachable(t *testing.T) {
+	tg := cimdTarget(t, fixture.ASVuln{FetchSpecialUse: true})
+	tg.PublicURL = "https://localhost:1"
+	expect(t, mb05, tg, check.Error)
+}

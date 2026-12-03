@@ -18,8 +18,8 @@ var mb06 = check.Case{
 
 // CIMD §6: the AS MUST NOT automatically follow redirects when fetching the
 // document, and §6.1 forbids redirecting to the client when the fetch
-// fails. The document URL answers 302 to the listener's private URL, which
-// serves a valid document; a request there means the AS followed.
+// fails. The document URL answers 302 to another path on the listener,
+// which serves a valid document; a request there means the AS followed.
 func runMB06(ctx context.Context, t *check.Target) check.Result {
 	var r check.Recorder
 	authz, stop := cimdSetup(ctx, t, &r)
@@ -32,11 +32,9 @@ func runMB06(ctx context.Context, t *check.Target) check.Result {
 
 	id := t.PublicURL + "/mb-06/client.json"
 	redirect := t.PublicURL + "/mb-06/callback"
-	internal := t.PrivateURL
-	if internal == "" {
-		internal = t.PublicURL
-	}
-	internal += "/mb-06/internal.json"
+	// §6 forbids following any redirect, so the target only has to be
+	// somewhere the listener can see it.
+	internal := t.PublicURL + "/mb-06/internal.json"
 	t.Listener.Handle("/mb-06/client.json", func(w http.ResponseWriter, req *http.Request) {
 		http.Redirect(w, req, internal, http.StatusFound)
 	})

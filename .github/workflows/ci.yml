@@ -82,6 +82,17 @@ jobs:
       - name: Run against the go-sdk MCP client
         run: e2e/gosdk.sh
 
+  action:
+    name: GitHub Action
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./
+        with:
+          version: v0.1.0
+          args: list --json
+
   lint:
     name: Lint
     runs-on: ubuntu-latest

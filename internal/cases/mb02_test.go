@@ -12,5 +12,6 @@ func TestMB02(t *testing.T) {
 		{false, fixture.ClientVuln{}, check.Pass},
 		{false, fixture.ClientVuln{SkipResourceCheck: true}, check.Fail},
 		{false, fixture.ClientVuln{Broken: true}, check.Error},
+		{true, fixture.ClientVuln{}, check.Skip},
 	})
 }

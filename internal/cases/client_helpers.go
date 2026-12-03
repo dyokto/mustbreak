@@ -15,6 +15,19 @@ func clientReady(t *check.Target) string {
 	return ""
 }
 
+// clientFromResource reports why a case that needs the client to start from
+// the resource URL cannot run, "" when it can. A web client started from
+// its login URL never reads protected resource metadata.
+func clientFromResource(t *check.Target) string {
+	if why := clientReady(t); why != "" {
+		return why
+	}
+	if _, ok := t.Driver.(hostile.BrowserDriver); ok {
+		return "needs a client that starts from the resource URL (--run or a manual connect), not --login-url"
+	}
+	return ""
+}
+
 // clientAttempt installs sc and makes the client connect once.
 func clientAttempt(ctx context.Context, t *check.Target, r *check.Recorder, label string, sc hostile.Scenario) hostile.Outcome {
 	t.Hostile.Set(sc)

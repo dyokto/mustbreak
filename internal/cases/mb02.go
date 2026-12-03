@@ -20,7 +20,7 @@ var mb02 = check.Case{
 // URL the client requested as its resource; otherwise it MUST NOT be used.
 func runMB02(ctx context.Context, t *check.Target) check.Result {
 	var r check.Recorder
-	if why := clientReady(t); why != "" {
+	if why := clientFromResource(t); why != "" {
 		return r.Skip("%s", why)
 	}
 	clientAttempt(ctx, t, &r, "control, honest resource_metadata", hostile.Scenario{ASPath: clientASPath, HeaderMetadata: true})

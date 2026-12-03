@@ -27,7 +27,7 @@ const clientASPath = "/mb-as"
 // authorization server it names.
 func runMB01(ctx context.Context, t *check.Target) check.Result {
 	var r check.Recorder
-	if why := clientReady(t); why != "" {
+	if why := clientFromResource(t); why != "" {
 		return r.Skip("%s", why)
 	}
 	clientAttempt(ctx, t, &r, "control, honest metadata", hostile.Scenario{ASPath: clientASPath})

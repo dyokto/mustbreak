@@ -6,6 +6,7 @@ import (
 	"encoding/pem"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/kanywst/mustbreak/internal/check"
@@ -101,12 +102,16 @@ func TestMB15(t *testing.T) {
 	}{
 		{"compliant", fixture.IDJAGVuln{}, check.Pass},
 		{"expired accepted", fixture.IDJAGVuln{IgnoreExp: true}, check.Fail},
-		{"5xx under 60 seconds left", fixture.IDJAGVuln{RejectNearExp: true}, check.Fail},
+		// Reported, not counted: it is not a spec rule.
+		{"5xx under 60 seconds left", fixture.IDJAGVuln{RejectNearExp: true}, check.Pass},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			_, tg := idjagFixture(t, tt.vuln)
-			expect(t, mb15, tg, tt.want)
+			res := expect(t, mb15, tg, tt.want)
+			if tt.vuln.RejectNearExp && !strings.Contains(res.Detail, "not counted") {
+				t.Errorf("the near-expiry refusal is not reported: %s", res.Detail)
+			}
 		})
 	}
 }

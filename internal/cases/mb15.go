@@ -19,7 +19,8 @@ var mb15 = check.Case{
 // RFC 7523 §3 item 4: the AS MUST reject a JWT whose exp has passed,
 // subject to clock skew, and §3.1 makes the error invalid_grant. ID-JAG -06
 // §4.4.1 applies RFC 7521 §5.2. The under-60-seconds half is not a spec
-// rule: it is the robustness check from cloudflare/workers-oauth-provider#303.
+// rule: it is the robustness check from cloudflare/workers-oauth-provider#303,
+// reported in the detail and the evidence but not counted.
 func runMB15(ctx context.Context, t *check.Target) check.Result {
 	var r check.Recorder
 	env, res := idjagSetup(ctx, t, &r)
@@ -56,13 +57,14 @@ func runMB15(ctx context.Context, t *check.Target) check.Result {
 	r.Add("30 seconds left: %s", tr)
 	nearOK := tr.OK()
 
-	switch {
-	case !expiredOK && !nearOK:
-		return r.Fail("an expired ID-JAG was not refused with invalid_grant, and one with 30 seconds left was not exchanged")
-	case !expiredOK:
-		return r.Fail("an expired ID-JAG was not refused with invalid_grant")
-	case !nearOK:
-		return r.Fail("an ID-JAG with 30 seconds left was not exchanged (a robustness check, not a spec rule)")
+	// The near-expiry half is reported but never decides the result: it is
+	// not a spec rule, and the case is MUST-level.
+	nearNote := "; one with 30 seconds left was exchanged"
+	if !nearOK {
+		nearNote = "; note: one with 30 seconds left was not exchanged (a robustness check, not a spec rule, so not counted)"
 	}
-	return r.Pass("expired ID-JAG refused with invalid_grant; one with 30 seconds left exchanged")
+	if !expiredOK {
+		return r.Fail("an expired ID-JAG was not refused with invalid_grant%s", nearNote)
+	}
+	return r.Pass("expired ID-JAG refused with invalid_grant%s", nearNote)
 }

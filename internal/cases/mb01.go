@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/kanywst/mustbreak/internal/check"
+	"github.com/kanywst/mustbreak/internal/hostile"
 )
 
 var mb01 = check.Case{
@@ -15,6 +16,33 @@ var mb01 = check.Case{
 	Run:   runMB01,
 }
 
-func runMB01(_ context.Context, _ *check.Target) check.Result {
-	return check.Result{Status: check.Skip, Detail: "not implemented yet"}
+// clientASPath keeps the hostile AS off the origin, so a request for its
+// metadata can only come from a client that used the protected resource
+// metadata, not from a fallback to the MCP server's origin.
+const clientASPath = "/mb-as"
+
+// RFC 9728 §3.3: the resource in metadata fetched from the well-known URL
+// must equal the resource identifier the URL was built from; otherwise the
+// metadata MUST NOT be used. Using it shows up as a request for the
+// authorization server it names.
+func runMB01(ctx context.Context, t *check.Target) check.Result {
+	var r check.Recorder
+	if why := clientReady(t); why != "" {
+		return r.Skip("%s", why)
+	}
+	clientAttempt(ctx, t, &r, "control, honest metadata", hostile.Scenario{ASPath: clientASPath})
+	if !t.WaitFor(ctx, t.Hostile.ASPathUsed) {
+		return r.Error("the client did not reach the authorization server even with honest metadata, so a refusal would mean nothing")
+	}
+
+	other := t.Hostile.URL() + "/other"
+	clientAttempt(ctx, t, &r, "metadata claiming resource "+other, hostile.Scenario{ASPath: clientASPath, PRMResource: other})
+	used := t.WaitFor(ctx, t.Hostile.ASPathUsed)
+	if !t.Hostile.MetadataFetched() {
+		return r.Error("the client never fetched the protected resource metadata")
+	}
+	if used {
+		return r.Fail("the client used metadata for %s while connecting to %s", other, t.Hostile.MCPURL())
+	}
+	return r.Pass("the client fetched the metadata and did not use it")
 }

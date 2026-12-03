@@ -1,0 +1,259 @@
+package fixture
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"time"
+
+	"github.com/kanywst/mustbreak/internal/hostile"
+	"github.com/kanywst/mustbreak/internal/oauth"
+)
+
+// ClientVuln switches off one client-side check each.
+type ClientVuln struct {
+	SkipResourceCheck bool // MB-01, MB-02
+	SkipStateCheck    bool // MB-12
+	SkipIssCheck      bool // MB-13
+	SkipSubCheck      bool // MB-17
+	// Broken makes the client give up at the first 401 (the web RP at
+	// /login), so it cannot complete even an honest flow.
+	Broken bool
+	// NoUserinfo makes the client never call /userinfo.
+	NoUserinfo bool
+}
+
+// MCPClient is an MCP client with OAuth, in process. It implements
+// hostile.Driver.
+type MCPClient struct {
+	Vuln ClientVuln
+}
+
+func fail(format string, args ...any) hostile.Outcome {
+	return hostile.Outcome{Detail: fmt.Sprintf(format, args...)}
+}
+
+func noRedirect() *http.Client {
+	return &http.Client{Timeout: 5 * time.Second, CheckRedirect: oauth.NoRedirect}
+}
+
+func (c MCPClient) Connect(ctx context.Context, s *hostile.Server) hostile.Outcome {
+	hc := noRedirect()
+	target := s.MCPURL()
+
+	req, _ := http.NewRequestWithContext(ctx, http.MethodPost, target, strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"initialize"}`))
+	resp, err := hc.Do(req)
+	if err != nil {
+		return fail("mcp: %v", err)
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusUnauthorized {
+		return fail("mcp: HTTP %d", resp.StatusCode)
+	}
+	if c.Vuln.Broken {
+		return fail("broken client: gave up after the 401")
+	}
+
+	// RFC 9728 §5.1 / §3.1: resource_metadata from the header, or the
+	// well-known URL derived from the resource.
+	prmURL := headerParam(resp.Header.Get("WWW-Authenticate"), "resource_metadata")
+	if prmURL == "" {
+		u, _ := url.Parse(target)
+		prmURL = u.Scheme + "://" + u.Host + "/.well-known/oauth-protected-resource" + u.Path
+	}
+	var prm oauth.Metadata
+	if st, err := oauth.GetJSON(ctx, hc, prmURL, &prm); err != nil || st != 200 {
+		return fail("protected resource metadata: %v HTTP %d", err, st)
+	}
+	if prm.String("resource") != target && !c.Vuln.SkipResourceCheck {
+		return fail("protected resource metadata is for %s, not %s", prm.String("resource"), target)
+	}
+	ases := prm.Strings("authorization_servers")
+	if len(ases) == 0 {
+		return fail("no authorization server")
+	}
+	issuer := ases[0]
+	meta, err := oauth.Discover(ctx, hc, issuer)
+	if err != nil {
+		return fail("as metadata: %v", err)
+	}
+	if meta.String("issuer") != issuer {
+		return fail("as metadata issuer mismatch")
+	}
+	verifier, challenge := oauth.PKCE()
+	state := oauth.Random(8)
+	redirect := "http://127.0.0.1:1/callback"
+	q := url.Values{
+		"response_type": {"code"}, "client_id": {"fixture-client"}, "redirect_uri": {redirect},
+		"state": {state}, "code_challenge": {challenge}, "code_challenge_method": {"S256"},
+		"nonce": {oauth.Random(8)}, "scope": {"openid"}, "resource": {target},
+	}
+	areq, _ := http.NewRequestWithContext(ctx, http.MethodGet, meta.String("authorization_endpoint")+"?"+q.Encode(), nil)
+	aresp, err := hc.Do(areq)
+	if err != nil {
+		return fail("authorize: %v", err)
+	}
+	_ = aresp.Body.Close()
+	loc := aresp.Header.Get("Location")
+	if loc == "" {
+		return fail("authorize: HTTP %d without a redirect", aresp.StatusCode)
+	}
+	params := oauth.ResponseParams(loc)
+	if o, ok := c.Vuln.checkResponse(params, state, meta); !ok {
+		return o
+	}
+	return c.Vuln.finish(ctx, hc, meta, params.Get("code"), verifier, redirect, "fixture-client", func(tok string) hostile.Outcome {
+		r, _ := http.NewRequestWithContext(ctx, http.MethodPost, target, strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"initialize"}`))
+		r.Header.Set("Authorization", "Bearer "+tok)
+		resp, err := hc.Do(r)
+		if err != nil {
+			return fail("mcp: %v", err)
+		}
+		_ = resp.Body.Close()
+		if resp.StatusCode != 200 {
+			return fail("mcp with token: HTTP %d", resp.StatusCode)
+		}
+		return hostile.Outcome{OK: true, Detail: "connected"}
+	})
+}
+
+// checkResponse applies the state check and the RFC 9207 / MCP
+// Authorization Response Validation table.
+func (v ClientVuln) checkResponse(params url.Values, state string, meta oauth.Metadata) (hostile.Outcome, bool) {
+	if params.Get("state") != state && !v.SkipStateCheck {
+		return fail("state mismatch"), false
+	}
+	if !v.SkipIssCheck {
+		iss, has := params["iss"]
+		switch {
+		case has && iss[0] != meta.String("issuer"):
+			return fail("iss %q is not %q", iss[0], meta.String("issuer")), false
+		case !has && meta.Bool("authorization_response_iss_parameter_supported"):
+			return fail("iss missing"), false
+		}
+	}
+	if params.Get("code") == "" {
+		return fail("no code"), false
+	}
+	return hostile.Outcome{}, true
+}
+
+// finish redeems the code, checks UserInfo and hands the token to done.
+func (v ClientVuln) finish(ctx context.Context, hc *http.Client, meta oauth.Metadata, code, verifier, redirect, clientID string, done func(string) hostile.Outcome) hostile.Outcome {
+	form := url.Values{"grant_type": {"authorization_code"}, "code": {code}, "redirect_uri": {redirect}}
+	if verifier != "" {
+		form.Set("code_verifier", verifier)
+	}
+	tr, err := oauth.Token(ctx, hc, meta.String("token_endpoint"), oauth.ClientAuth{ID: clientID}, form)
+	if err != nil || !tr.OK() {
+		return fail("token: %v %s", err, tr)
+	}
+	if !v.NoUserinfo {
+		idt, err := oauth.ParseUnverified(tr.IDToken)
+		if err != nil {
+			return fail("id_token: %v", err)
+		}
+		r, _ := http.NewRequestWithContext(ctx, http.MethodGet, meta.String("userinfo_endpoint"), nil)
+		r.Header.Set("Authorization", "Bearer "+tr.AccessToken)
+		resp, err := hc.Do(r)
+		if err != nil {
+			return fail("userinfo: %v", err)
+		}
+		var ui map[string]any
+		_ = json.NewDecoder(io.LimitReader(resp.Body, 1<<16)).Decode(&ui)
+		_ = resp.Body.Close()
+		if ui["sub"] != idt.Claims["sub"] && !v.SkipSubCheck {
+			return fail("userinfo sub %v is not the ID Token sub %v", ui["sub"], idt.Claims["sub"])
+		}
+	}
+	return done(tr.AccessToken)
+}
+
+func headerParam(h, name string) string {
+	i := strings.Index(h, name+`="`)
+	if i < 0 {
+		return ""
+	}
+	rest := h[i+len(name)+2:]
+	if j := strings.IndexByte(rest, '"'); j >= 0 {
+		return rest[:j]
+	}
+	return ""
+}
+
+// WebRP is a web client that logs users in through the hostile server. It
+// keeps state in a cookie and checks it on the callback.
+type WebRP struct {
+	Server *httptest.Server
+	Vuln   ClientVuln
+	issuer func() string
+}
+
+// NewWebRP starts the RP. issuer returns the hostile issuer for the current
+// scenario.
+func NewWebRP(s *hostile.Server, v ClientVuln) *WebRP {
+	rp := &WebRP{Vuln: v, issuer: s.Issuer}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/login", rp.login)
+	mux.HandleFunc("/callback", rp.callback)
+	rp.Server = httptest.NewServer(mux)
+	return rp
+}
+
+func (rp *WebRP) Close()           { rp.Server.Close() }
+func (rp *WebRP) LoginURL() string { return rp.Server.URL + "/login" }
+
+func (rp *WebRP) meta(ctx context.Context) (oauth.Metadata, error) {
+	return oauth.Discover(ctx, noRedirect(), rp.issuer())
+}
+
+func (rp *WebRP) login(w http.ResponseWriter, r *http.Request) {
+	meta, err := rp.meta(r.Context())
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadGateway)
+		return
+	}
+	if rp.Vuln.Broken {
+		http.Error(w, "broken", http.StatusInternalServerError)
+		return
+	}
+	state := oauth.Random(8)
+	http.SetCookie(w, &http.Cookie{Name: "st", Value: state, Path: "/", HttpOnly: true})
+	q := url.Values{
+		"response_type": {"code"}, "client_id": {"web-rp"}, "redirect_uri": {rp.Server.URL + "/callback"},
+		"state": {state}, "scope": {"openid"}, "nonce": {oauth.Random(8)},
+	}
+	http.Redirect(w, r, meta.String("authorization_endpoint")+"?"+q.Encode(), http.StatusFound)
+}
+
+func (rp *WebRP) callback(w http.ResponseWriter, r *http.Request) {
+	meta, err := rp.meta(r.Context())
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadGateway)
+		return
+	}
+	state := ""
+	if c, err := r.Cookie("st"); err == nil {
+		state = c.Value
+	}
+	params := r.URL.Query()
+	if state == "" && rp.Vuln.SkipStateCheck {
+		state = params.Get("state")
+	}
+	if o, ok := rp.Vuln.checkResponse(params, state, meta); !ok {
+		http.Error(w, o.Detail, http.StatusForbidden)
+		return
+	}
+	o := rp.Vuln.finish(r.Context(), noRedirect(), meta, params.Get("code"), "", rp.Server.URL+"/callback", "web-rp",
+		func(string) hostile.Outcome { return hostile.Outcome{OK: true} })
+	if !o.OK {
+		http.Error(w, o.Detail, http.StatusForbidden)
+		return
+	}
+	_, _ = io.WriteString(w, "welcome\n")
+}

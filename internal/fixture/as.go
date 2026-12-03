@@ -1,0 +1,248 @@
+// Package fixture holds the small reference targets the case tests run
+// against: each one refuses what the spec says to refuse, and each knob in
+// its Vuln struct turns one refusal off so the test can show the case fails.
+package fixture
+
+import (
+	"crypto/sha256"
+	"encoding/base64"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"sync"
+
+	"github.com/kanywst/mustbreak/internal/listen"
+	"github.com/kanywst/mustbreak/internal/oauth"
+)
+
+// ASClient is a client registered at the fixture AS.
+type ASClient struct {
+	ID           string
+	Secret       string // "" for a public client
+	RedirectURIs []string
+}
+
+// ASVuln switches off one refusal each.
+type ASVuln struct {
+	// MB-09
+	AllowPlain       bool
+	AllowNoChallenge bool
+	// MB-10
+	SkipVerifierCheck     bool   // any verifier is accepted
+	AllowMissingVerifier  bool   // a code issued with a challenge redeems without a verifier
+	AllowUnsolicited      bool   // a verifier for a code issued without a challenge is ignored
+	WrongVerifierErrorStr string // error code for a mismatch, default invalid_grant
+	// MB-11
+	PrefixRedirect bool // redirect_uri matched by prefix, not exactly
+}
+
+type code struct {
+	clientID  string
+	redirect  string
+	challenge string
+	method    string
+	used      bool
+}
+
+// AS is an authorization server that auto-approves every request.
+type AS struct {
+	Server  *httptest.Server
+	Mux     *http.ServeMux
+	Clients map[string]*ASClient
+	Vuln    ASVuln
+	// Meta is extra metadata merged into the defaults.
+	Meta map[string]any
+	// Lookup resolves a client_id the AS has no registration for (CIMD).
+	// Set it before the first request.
+	Lookup func(id string) *ASClient
+
+	mu    sync.Mutex
+	codes map[string]*code
+}
+
+// Public and Confidential are the clients NewAS registers.
+const (
+	PublicID       = "public-client"
+	ConfidentialID = "confidential-client"
+	Secret         = "s3cret"
+	RedirectURI    = "https://client.example/callback"
+)
+
+func NewAS(v ASVuln) *AS {
+	a := &AS{
+		Mux:   http.NewServeMux(),
+		Vuln:  v,
+		codes: map[string]*code{},
+		Clients: map[string]*ASClient{
+			PublicID:       {ID: PublicID, RedirectURIs: []string{RedirectURI}},
+			ConfidentialID: {ID: ConfidentialID, Secret: Secret, RedirectURIs: []string{RedirectURI}},
+		},
+	}
+	a.Mux.HandleFunc("/.well-known/oauth-authorization-server", a.metadata)
+	a.Mux.HandleFunc("/authorize", a.authorize)
+	a.Mux.HandleFunc("/token", a.token)
+	a.Server = httptest.NewServer(a.Mux)
+	return a
+}
+
+func (a *AS) URL() string { return a.Server.URL }
+func (a *AS) Close()      { a.Server.Close() }
+
+func (a *AS) metadata(w http.ResponseWriter, _ *http.Request) {
+	m := map[string]any{
+		"issuer":                           a.URL(),
+		"authorization_endpoint":           a.URL() + "/authorize",
+		"token_endpoint":                   a.URL() + "/token",
+		"response_types_supported":         []string{"code"},
+		"grant_types_supported":            []string{"authorization_code", "client_credentials"},
+		"code_challenge_methods_supported": []string{"S256"},
+	}
+	for k, v := range a.Meta {
+		m[k] = v
+	}
+	listen.JSON(w, 200, m)
+}
+
+func (a *AS) redirectOK(c *ASClient, uri string) bool {
+	for _, r := range c.RedirectURIs {
+		if r == uri || (a.Vuln.PrefixRedirect && strings.HasPrefix(uri, r)) {
+			return true
+		}
+	}
+	return false
+}
+
+func (a *AS) client(id string) *ASClient {
+	if a.Lookup != nil {
+		if c := a.Lookup(id); c != nil {
+			return c
+		}
+	}
+	return a.Clients[id]
+}
+
+func (a *AS) authorize(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	c := a.client(q.Get("client_id"))
+	if c == nil {
+		http.Error(w, "unknown client", http.StatusBadRequest)
+		return
+	}
+	redirect := q.Get("redirect_uri")
+	if redirect == "" && len(c.RedirectURIs) == 1 {
+		redirect = c.RedirectURIs[0]
+	}
+	if !a.redirectOK(c, redirect) {
+		http.Error(w, "redirect_uri does not match", http.StatusBadRequest)
+		return
+	}
+	fail := func(e string) {
+		u, _ := url.Parse(redirect)
+		v := u.Query()
+		v.Set("error", e)
+		v.Set("state", q.Get("state"))
+		v.Set("iss", a.URL())
+		u.RawQuery = v.Encode()
+		http.Redirect(w, r, u.String(), http.StatusFound)
+	}
+	ch, method := q.Get("code_challenge"), q.Get("code_challenge_method")
+	switch {
+	case ch == "" && c.Secret == "" && !a.Vuln.AllowNoChallenge:
+		fail("invalid_request")
+		return
+	case ch != "" && method == "plain" && !a.Vuln.AllowPlain:
+		fail("invalid_request")
+		return
+	case ch != "" && method != "S256" && method != "plain":
+		fail("invalid_request")
+		return
+	}
+	id := oauth.Random(16)
+	a.mu.Lock()
+	a.codes[id] = &code{clientID: c.ID, redirect: redirect, challenge: ch, method: method}
+	a.mu.Unlock()
+	u, _ := url.Parse(redirect)
+	v := u.Query()
+	v.Set("code", id)
+	v.Set("state", q.Get("state"))
+	v.Set("iss", a.URL())
+	u.RawQuery = v.Encode()
+	http.Redirect(w, r, u.String(), http.StatusFound)
+}
+
+func tokenError(w http.ResponseWriter, e string) {
+	listen.JSON(w, http.StatusBadRequest, map[string]any{"error": e})
+}
+
+func (a *AS) authenticate(r *http.Request) *ASClient {
+	id, secret, ok := r.BasicAuth()
+	if ok {
+		id, _ = url.QueryUnescape(id)
+		secret, _ = url.QueryUnescape(secret)
+	} else {
+		id, secret = r.PostForm.Get("client_id"), r.PostForm.Get("client_secret")
+	}
+	c := a.client(id)
+	if c == nil || c.Secret != secret {
+		return nil
+	}
+	return c
+}
+
+func (a *AS) token(w http.ResponseWriter, r *http.Request) {
+	_ = r.ParseForm()
+	f := r.PostForm
+	c := a.authenticate(r)
+	if c == nil {
+		listen.JSON(w, http.StatusUnauthorized, map[string]any{"error": "invalid_client"})
+		return
+	}
+	switch f.Get("grant_type") {
+	case "authorization_code":
+		a.codeGrant(w, c, f)
+	case "client_credentials":
+		listen.JSON(w, 200, map[string]any{"access_token": "at-" + oauth.Random(8), "token_type": "Bearer"})
+	default:
+		tokenError(w, "unsupported_grant_type")
+	}
+}
+
+func (a *AS) codeGrant(w http.ResponseWriter, c *ASClient, f url.Values) {
+	a.mu.Lock()
+	cd := a.codes[f.Get("code")]
+	if cd != nil && !cd.used {
+		cd.used = true
+	} else {
+		cd = nil
+	}
+	a.mu.Unlock()
+	if cd == nil || cd.clientID != c.ID || cd.redirect != f.Get("redirect_uri") {
+		tokenError(w, "invalid_grant")
+		return
+	}
+	verifier := f.Get("code_verifier")
+	switch {
+	case cd.challenge == "" && verifier != "" && !a.Vuln.AllowUnsolicited:
+		tokenError(w, "invalid_grant")
+		return
+	case cd.challenge != "" && verifier == "" && !a.Vuln.AllowMissingVerifier:
+		tokenError(w, "invalid_grant")
+		return
+	case cd.challenge != "" && verifier != "" && !a.Vuln.SkipVerifierCheck:
+		want := verifier
+		if cd.method == "S256" {
+			sum := sha256.Sum256([]byte(verifier))
+			want = base64.RawURLEncoding.EncodeToString(sum[:])
+		}
+		if want != cd.challenge {
+			e := a.Vuln.WrongVerifierErrorStr
+			if e == "" {
+				e = "invalid_grant"
+			}
+			tokenError(w, e)
+			return
+		}
+	}
+	listen.JSON(w, 200, map[string]any{"access_token": "at-" + oauth.Random(8), "token_type": "Bearer"})
+}

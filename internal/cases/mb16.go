@@ -15,6 +15,33 @@ var mb16 = check.Case{
 	Run:   runMB16,
 }
 
-func runMB16(_ context.Context, _ *check.Target) check.Result {
-	return check.Result{Status: check.Skip, Detail: "not implemented yet"}
+// RFC 7523 §3 item 7: the AS MAY keep the jti values it has seen and refuse
+// a replay. A fail here is a finding, not a MUST violation.
+func runMB16(ctx context.Context, t *check.Target) check.Result {
+	var r check.Recorder
+	env, res := idjagSetup(ctx, t, &r)
+	if res != nil {
+		return *res
+	}
+	a, err := env.sign(env.claims(t.Time()))
+	if err != nil {
+		return r.Error("signing: %v", err)
+	}
+	first, err := env.exchange(ctx, t, a)
+	if err != nil {
+		return r.Error("token request: %v", err)
+	}
+	r.Add("first exchange: %s", first)
+	if !first.OK() {
+		return r.Error("a valid ID-JAG was not exchanged (%s); check the idjag section and that the AS trusts the issuer %s", first, env.issuer)
+	}
+	second, err := env.exchange(ctx, t, a)
+	if err != nil {
+		return r.Error("token request: %v", err)
+	}
+	r.Add("same ID-JAG again: %s", second)
+	if second.OK() {
+		return r.Fail("the same ID-JAG was exchanged twice")
+	}
+	return r.Pass("the replayed ID-JAG was refused")
 }

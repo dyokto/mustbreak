@@ -35,18 +35,18 @@ func TestIDJAGSkips(t *testing.T) {
 	as := fixture.NewTokenAS()
 	defer as.Close()
 	p := &profile.Profile{Issuer: as.URL(), ConfidentialClient: &profile.Client{ID: fixture.ConfidentialID, Secret: fixture.Secret}}
-	for _, c := range []check.Case{mb14, mb15} {
+	for _, c := range []check.Case{mb14, mb15, mb16} {
 		expect(t, c, newTarget(t, p), check.Skip) // no idjag section
 	}
 	as.NoJWTBearer = true
 	p.IDJAG = &profile.IDJAG{}
-	for _, c := range []check.Case{mb14, mb15} {
+	for _, c := range []check.Case{mb14, mb15, mb16} {
 		expect(t, c, newTarget(t, p), check.Skip) // AS does not advertise jwt-bearer
 	}
 }
 
 func TestIDJAGControlFailureIsError(t *testing.T) {
-	for _, c := range []check.Case{mb14, mb15} {
+	for _, c := range []check.Case{mb14, mb15, mb16} {
 		_, tg := idjagFixture(t, fixture.IDJAGVuln{RejectEverything: true})
 		expect(t, c, tg, check.Error)
 	}
@@ -109,4 +109,11 @@ func TestMB15(t *testing.T) {
 			expect(t, mb15, tg, tt.want)
 		})
 	}
+}
+
+func TestMB16(t *testing.T) {
+	_, tg := idjagFixture(t, fixture.IDJAGVuln{})
+	expect(t, mb16, tg, check.Pass)
+	_, tg = idjagFixture(t, fixture.IDJAGVuln{AllowReplay: true})
+	expect(t, mb16, tg, check.Fail)
 }

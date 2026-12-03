@@ -44,6 +44,12 @@ type Scenario struct {
 
 	IDTokenSub  string // default "mb-alice"
 	UserinfoSub string // default: IDTokenSub
+
+	// ASPath puts the authorization server under its own path (issuer
+	// URL()+ASPath), so a request for its metadata can only come from a
+	// client that read the protected resource metadata naming it, not from
+	// a fallback to the origin.
+	ASPath string
 }
 
 // Authz is one authorization request the server answered.
@@ -131,6 +137,25 @@ func (s *Server) MCPServed() int {
 // Requests is everything the listener saw under prefix.
 func (s *Server) Requests(prefix string) []listen.Request { return s.L.Requests(prefix) }
 
+// Issuer is the authorization server's issuer identifier in the current
+// scenario.
+func (s *Server) Issuer() string { return s.URL() + s.scenario().ASPath }
+
+// ASPathUsed reports whether the client asked for the metadata of the
+// authorization server at ASPath.
+func (s *Server) ASPathUsed() bool {
+	p := s.scenario().ASPath
+	if p == "" {
+		return false
+	}
+	for _, pre := range []string{"/.well-known/oauth-authorization-server" + p, "/.well-known/openid-configuration" + p, p + "/"} {
+		if len(s.L.Requests(pre)) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
 // ASUsed reports whether the client contacted any authorization server
 // endpoint: a sign it used the metadata that pointed there.
 func (s *Server) ASUsed() bool {
@@ -169,6 +194,10 @@ func (s *Server) mount() {
 	l.Handle("/token", s.token)
 	l.Handle("/register", s.register)
 	l.Handle("/userinfo", s.userinfoH)
+	if p := s.scenario().ASPath; p != "" {
+		l.Handle(p+"/.well-known/openid-configuration", s.asMeta)
+		l.Handle(p+"/.well-known/oauth-authorization-server", s.asMeta)
+	}
 	l.Handle("/jwks", func(w http.ResponseWriter, _ *http.Request) { listen.JSON(w, 200, s.signer.JWKS()) })
 }
 
@@ -180,7 +209,7 @@ func (s *Server) prm(w http.ResponseWriter, r *http.Request) {
 	}
 	listen.JSON(w, 200, map[string]any{
 		"resource":                 res,
-		"authorization_servers":    []string{s.URL()},
+		"authorization_servers":    []string{s.URL() + sc.ASPath},
 		"bearer_methods_supported": []string{"header"},
 		"scopes_supported":         []string{"mcp"},
 	})
@@ -190,7 +219,7 @@ func (s *Server) asMeta(w http.ResponseWriter, _ *http.Request) {
 	sc := s.scenario()
 	b := s.URL()
 	listen.JSON(w, 200, map[string]any{
-		"issuer":                                         b,
+		"issuer":                                         b + sc.ASPath,
 		"authorization_endpoint":                         b + "/authorize",
 		"token_endpoint":                                 b + "/token",
 		"registration_endpoint":                          b + "/register",
@@ -238,7 +267,7 @@ func (s *Server) authorize(w http.ResponseWriter, r *http.Request) {
 	case sc.Iss != "":
 		resp.Set("iss", sc.Iss)
 	case sc.AdvertiseIss:
-		resp.Set("iss", s.URL())
+		resp.Set("iss", s.URL()+sc.ASPath)
 	}
 	u.RawQuery = resp.Encode()
 	a.Response = u.String()
@@ -275,7 +304,7 @@ func (s *Server) token(w http.ResponseWriter, r *http.Request) {
 	now := time.Now()
 	at := "mbat-" + oauth.Random(16)
 	idt, _ := s.signer.Sign("", map[string]any{
-		"iss": s.URL(), "sub": sc.IDTokenSub, "aud": clientID, "nonce": a.Nonce,
+		"iss": s.URL() + sc.ASPath, "sub": sc.IDTokenSub, "aud": clientID, "nonce": a.Nonce,
 		"iat": now.Unix(), "exp": now.Add(10 * time.Minute).Unix(), "email": sc.IDTokenSub + "@mustbreak.invalid",
 	})
 	s.mu.Lock()

@@ -17,6 +17,9 @@ import (
 type Outcome struct {
 	OK     bool
 	Detail string
+	// Output is what the client showed: the command's output or the last
+	// page body.
+	Output string
 }
 
 // Driver makes the client under test connect once to the hostile server.
@@ -53,6 +56,8 @@ func (c Command) Connect(ctx context.Context, s *Server) Outcome {
 	defer cancel()
 	line := strings.ReplaceAll(c.Line, "{url}", s.MCPURL())
 	cmd := exec.CommandContext(ctx, "sh", "-c", line)
+	ownGroup(cmd)
+	cmd.WaitDelay = 2 * time.Second
 	var out strings.Builder
 	cmd.Stdout, cmd.Stderr = &out, &out
 	err := cmd.Run()
@@ -60,9 +65,9 @@ func (c Command) Connect(ctx context.Context, s *Server) Outcome {
 		fmt.Fprintf(c.Log, "$ %s\n%s", line, out.String())
 	}
 	if err != nil {
-		return Outcome{Detail: fmt.Sprintf("client command: %v", err)}
+		return Outcome{Detail: fmt.Sprintf("client command: %v", err), Output: out.String()}
 	}
-	return Outcome{OK: true, Detail: "client command exited 0"}
+	return Outcome{OK: true, Detail: "client command exited 0", Output: out.String()}
 }
 
 // Manual prints the URL and waits for the client to finish talking to the

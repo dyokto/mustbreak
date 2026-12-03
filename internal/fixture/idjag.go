@@ -20,6 +20,7 @@ type IDJAGVuln struct {
 	IgnoreExp        bool   // MB-15
 	RejectNearExp    bool   // MB-15: 500 when under 60 seconds are left
 	AllowReplay      bool   // MB-16
+	ReplayCrashes    bool   // MB-16: 500 on a replay, neither a token nor a refusal
 	RejectEverything bool   // control failure
 }
 
@@ -106,6 +107,10 @@ func (a *TokenAS) idjag(w http.ResponseWriter, clientID, assertion string) {
 	seen := a.jtis[jti]
 	a.jtis[jti] = true
 	a.mu.Unlock()
+	if seen && v.ReplayCrashes {
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
 	if (seen || jti == "") && !v.AllowReplay {
 		tokenError(w, "invalid_grant")
 		return

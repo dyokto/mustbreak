@@ -40,8 +40,11 @@ func runMB16(ctx context.Context, t *check.Target) check.Result {
 		return r.Error("token request: %v", err)
 	}
 	r.Add("same ID-JAG again: %s", second)
-	if second.OK() {
+	switch {
+	case second.OK():
 		return r.Fail("the same ID-JAG was exchanged twice")
+	case !refused(second) || second.Error == "":
+		return r.Error("the second exchange got %s, neither a token nor an OAuth error", second)
 	}
 	return r.Pass("the replayed ID-JAG was refused")
 }

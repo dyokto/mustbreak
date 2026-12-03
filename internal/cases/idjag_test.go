@@ -116,4 +116,7 @@ func TestMB16(t *testing.T) {
 	expect(t, mb16, tg, check.Pass)
 	_, tg = idjagFixture(t, fixture.IDJAGVuln{AllowReplay: true})
 	expect(t, mb16, tg, check.Fail)
+	// A 500 is not a refusal.
+	_, tg = idjagFixture(t, fixture.IDJAGVuln{ReplayCrashes: true})
+	expect(t, mb16, tg, check.Error)
 }

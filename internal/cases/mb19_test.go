@@ -1,6 +1,8 @@
 package cases
 
 import (
+	"bytes"
+	"io"
 	"net/http"
 	"strings"
 	"testing"
@@ -46,4 +48,29 @@ func TestMB19ControlRefusedIsError(t *testing.T) {
 	})
 	a.Meta["registration_endpoint"] = a.URL() + "/register-closed"
 	expect(t, mb19, newTarget(t, asProfile(a)), check.Error)
+}
+
+// Only 400 is a refusal of the URI; a 401 for the bad registration says
+// nothing about it, even when the AS later accepts the control.
+func TestMB19UnauthorizedIsNotARefusal(t *testing.T) {
+	a := fixture.NewAS(fixture.ASVuln{})
+	defer a.Close()
+	a.EnableDCR()
+	a.Wrap(func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == "/register" && strings.Contains(peekBody(r), "http://") {
+				w.WriteHeader(http.StatusUnauthorized)
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	})
+	expect(t, mb19, newTarget(t, asProfile(a)), check.Error)
+}
+
+// peekBody reads the request body and puts it back.
+func peekBody(r *http.Request) string {
+	b, _ := io.ReadAll(r.Body)
+	r.Body = io.NopCloser(bytes.NewReader(b))
+	return string(b)
 }

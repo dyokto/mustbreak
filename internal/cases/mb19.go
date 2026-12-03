@@ -23,9 +23,10 @@ var mb19 = check.Case{
 
 // RFC 7591 §5: registered redirect URIs MUST be https, http on the local
 // machine, or a non-HTTP scheme. §3.2.2 defines invalid_redirect_uri for a
-// bad one. §5 names no error code, so another 4xx error passes with a note.
-// An https registration is the control: without it a refusal could be about
-// something else (an initial access token, say).
+// bad one, returned with 400. §5 names no error code, so another 400 error
+// passes with a note; 401, 403 or 429 is not a refusal of the URI and is an
+// error. An https registration is the control: without it a refusal could be
+// about something else.
 func runMB19(ctx context.Context, t *check.Target) check.Result {
 	var r check.Recorder
 	if t.P.Issuer == "" {
@@ -40,29 +41,32 @@ func runMB19(ctx context.Context, t *check.Target) check.Result {
 		return r.Skip("the AS metadata has no registration_endpoint")
 	}
 
+	// The bad registration goes first: an initial access token that works
+	// once must not be spent on the control.
+	bad, err := dcrRegister(ctx, t, reg, "http://client.mustbreak.invalid/callback")
+	if err != nil {
+		return r.Error("registration request: %v", err)
+	}
+	r.Add("http redirect_uri on a remote host: %s", bad)
+	if bad.status/100 == 2 {
+		return r.Fail("the AS registered http://client.mustbreak.invalid/callback")
+	}
+	if bad.status != http.StatusBadRequest {
+		return r.Error("the AS answered %s; RFC 7591 3.2.2 refuses with 400, so this is not read as a refusal (set registration.initial_access_token if the AS needs one)", bad)
+	}
+
 	ok, err := dcrRegister(ctx, t, reg, "https://client.mustbreak.invalid/callback")
 	if err != nil {
 		return r.Error("registration request: %v", err)
 	}
 	r.Add("control, https redirect_uri: %s", ok)
 	if ok.status/100 != 2 {
-		return r.Error("registering an https redirect_uri failed too (%s); set registration.initial_access_token if the AS needs one", ok)
+		return r.Error("registering an https redirect_uri failed too (%s), so the refusal may be about something else", ok)
 	}
-
-	bad, err := dcrRegister(ctx, t, reg, "http://client.mustbreak.invalid/callback")
-	if err != nil {
-		return r.Error("registration request: %v", err)
-	}
-	r.Add("http redirect_uri on a remote host: %s", bad)
-	switch {
-	case bad.status/100 == 2:
-		return r.Fail("the AS registered http://client.mustbreak.invalid/callback")
-	case bad.status/100 == 4 && bad.errorCode == "invalid_redirect_uri":
+	if bad.errorCode == "invalid_redirect_uri" {
 		return r.Pass("the AS refused the http redirect_uri with invalid_redirect_uri")
-	case bad.status/100 == 4:
-		return r.Pass("the AS refused the http redirect_uri, with %s rather than invalid_redirect_uri", bad)
 	}
-	return r.Error("the AS answered %s; neither a registration nor a refusal", bad)
+	return r.Pass("the AS refused the http redirect_uri, with %s rather than invalid_redirect_uri", bad)
 }
 
 type dcrResponse struct {

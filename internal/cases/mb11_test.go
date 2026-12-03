@@ -1,6 +1,7 @@
 package cases
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/kanywst/mustbreak/internal/check"
@@ -50,5 +51,15 @@ func TestRedirectVariants(t *testing.T) {
 		if want[v.name] != v.uri {
 			t.Errorf("%s: got %s, want %s", v.name, v.uri, want[v.name])
 		}
+	}
+}
+
+// Each MB-11 variant has a knob that fails it on its own.
+func TestMB11LetterCase(t *testing.T) {
+	a := fixture.NewAS(fixture.ASVuln{FoldCase: true})
+	defer a.Close()
+	res := expect(t, mb11, newTarget(t, asProfile(a)), check.Fail)
+	if !strings.Contains(res.Detail, "1 of 4") {
+		t.Fatalf("want only the letter-case variant to fail: %s", res.Detail)
 	}
 }

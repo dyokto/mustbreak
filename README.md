@@ -10,6 +10,10 @@ Conformance suites check that an implementation does what the spec describes. `m
 ## Install
 
 ```bash
+brew install kanywst/tap/mustbreak
+```
+
+```bash
 go install github.com/kanywst/mustbreak@latest
 ```
 

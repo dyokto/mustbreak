@@ -11,6 +11,8 @@ Conformance suites check that an implementation does what the spec describes. `m
 
 ## Install
 
+The [quick start](docs/quickstart.md) goes from install to a PDP that fails a case and one that passes it, then an MCP client, all on loopback. Docs site: <https://dyokto.github.io/mustbreak/>.
+
 ```bash
 brew install kanywst/tap/mustbreak
 ```

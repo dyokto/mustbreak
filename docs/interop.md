@@ -18,7 +18,7 @@ Everything not listed below is the server's default. Cases that need a code log 
 
 ## Results
 
-`pass` and `fail` are the case's verdict. `n/a` means the server does not offer the feature: its metadata does not advertise CIMD, an ID-JAG grant or a registration endpoint. Results were taken with mustbreak at this commit on 2026-12-05.
+`pass` and `fail` are the case's verdict. `error` means the case could not tell a refusal from an acceptance. `n/a` means the server does not offer the feature: its metadata does not advertise CIMD, an ID-JAG grant or a registration endpoint. Results were taken with mustbreak at this commit on 2026-12-06.
 
 | Case | Level | Keycloak 26.8.2 | Keycloak nightly | rauthy 0.38.0 | ferriskey 0.12.0 | ZITADEL v4.21.0 | dex v2.46.1 | dex master |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -33,6 +33,9 @@ Everything not listed below is the server's default. Cases that need a code log 
 | MB-15 Expired ID-JAG | MUST | pass | pass | n/a | n/a | n/a | n/a | n/a |
 | MB-16 Replayed ID-JAG | MAY | pass | pass | n/a | n/a | n/a | n/a | n/a |
 | MB-19 Registration with a plain-http `redirect_uri` on a remote host | MUST | fail [^kc-dcr] | fail [^kc-dcr] | pass | pass | n/a | n/a | n/a |
+| MB-21 CIMD URL that answers 404 with a valid document | MUST | pass | pass | pass | pass | n/a | n/a | n/a |
+| MB-22 CIMD document offering only shared-secret client authentication | MUST (CIMD -03) | pass | error [^kc-page] | fail [^cimd-03] | fail [^cimd-03] | n/a | n/a | n/a |
+| MB-23 CIMD document with no grant type in common with the AS | MUST (CIMD -03) | error [^kc-page] | error [^kc-page] | pass | fail [^cimd-03] | n/a | n/a | n/a |
 
 The client cases dex runs as an OIDC client (MB-17) are in [e2e/expect/](../e2e/expect): v2.46.1 fails it, master passes since [dexidp/dex#4828](https://github.com/dexidp/dex/pull/4828).
 
@@ -47,6 +50,10 @@ The client cases dex runs as an OIDC client (MB-17) are in [e2e/expect/](../e2e/
 [^zitadel-downgrade]: For a confidential client, a code issued without `code_challenge` is exchanged with a `code_verifier` (HTTP 200). RFC 9700 §2.1.1 requires rejecting that request (PKCE downgrade, §4.8.2). Reported in [zitadel/zitadel#13247](https://github.com/zitadel/zitadel/issues/13247).
 
 [^kc-dcr]: A registration with an initial access token and `redirect_uris: ["http://client.mustbreak.invalid/callback"]` is accepted (HTTP 201). RFC 7591 §5 allows only https, http on the local machine, or a non-HTTP scheme. With the `secure-redirect-uris-enforcer` client policy executor the registration is refused, but with HTTP 403 `insufficient_scope` instead of 400 `invalid_redirect_uri` (RFC 7591 §3.2.2), so the case still does not read it as a refusal. The 403 is reported in [keycloak/keycloak#55831](https://github.com/keycloak/keycloak/issues/55831).
+
+[^kc-page]: Keycloak shows its login page for a document it must refuse, and the case does not read a page as either answer ([keycloak/keycloak#55829](https://github.com/keycloak/keycloak/issues/55829), [#55830](https://github.com/keycloak/keycloak/issues/55830)).
+
+[^cimd-03]: The server redirects to the client with a code. Both requirements, `token_endpoint_auth_methods_supported` and the `grant_types` intersection, were added in CIMD draft -03 (November 2026), so this is not reported as a bug.
 
 ## Adding a server
 

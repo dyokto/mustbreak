@@ -96,8 +96,6 @@ pdp: { url: https://pdp.example, subject: { type: user, id: alice }, resource: {
     args: as --profile .github/mustbreak.yaml --fail-on must
 ```
 
-Results against Keycloak, rauthy, ferriskey, ZITADEL and dex, run in CI from pinned images: [docs/interop.md](docs/interop.md).
-
 ## Cases
 
 The section numbers were checked against these versions: RFC 6749, 7523, 7591, 7636, 8707, 8725, 9207, 9700, 9728; draft-ietf-oauth-v2-1-17; draft-ietf-oauth-client-id-metadata-document-03 (CIMD); draft-ietf-oauth-identity-assertion-authz-grant-06 (ID-JAG); MCP 2026-07-28 (authorization); OpenID Connect Core 1.0; AuthZEN Authorization API 1.0. MCP sections have no numbers, so they are cited by heading.
@@ -154,9 +152,7 @@ Limits of the cases as written:
 - MB-04 needs a tool that makes the server call `{public_url}/upstream`. MB-18 needs JWT access tokens.
 - MB-14 to MB-16 need the AS to trust `mustbreak` as an IdP.
 
-CI runs MB-05 to MB-08, MB-10, MB-11, MB-17 and MB-19 against dex v2.46.1 and a dex master build, MB-05 to MB-08 and MB-21 to MB-23 against the experimental CIMD support in Keycloak 26.8.2 and a Keycloak nightly build, and the client cases against the MCP client in modelcontextprotocol/go-sdk v1.9.0 ([e2e](e2e)).
-
-The released versions fail one case each, for bugs that are public and fixed on the main branch but not in a release yet: MB-17 on dex v2.46.1 ([dexidp/dex#4828](https://github.com/dexidp/dex/pull/4828)) and MB-05 on Keycloak 26.8.2 ([keycloak/keycloak#53812](https://github.com/keycloak/keycloak/issues/53812), fixed by [#53912](https://github.com/keycloak/keycloak/pull/53912)). The dex master and Keycloak nightly runs pass both. MB-23 on Keycloak 26.8.2 and nightly, and MB-22 on nightly, end in `error`: Keycloak shows its login page for documents it must refuse ([keycloak/keycloak#55829](https://github.com/keycloak/keycloak/issues/55829), [#55830](https://github.com/keycloak/keycloak/issues/55830)), and mustbreak does not read a page as either a refusal or an acceptance.
+CI runs the AS cases against Keycloak 26.8.2 and nightly, rauthy, ferriskey, ZITADEL, and dex v2.46.1 and master, MB-17 against dex, and the client cases against the MCP client in modelcontextprotocol/go-sdk v1.9.0 ([e2e](e2e)). The results, and why each fail fails, are in [docs/interop.md](docs/interop.md).
 
 ## License
 

@@ -83,5 +83,5 @@ curl -X PUT -H "Authorization: Bearer $token" -H 'Content-Type: application/json
   -d '{"value":"mb-password-Secure-1!","temporary":false,"credential_type":"password"}' \
   "http://11.250.0.2:3333/realms/master/users/$uid/reset-password" >/dev/null
 
-mb_run MB-05,MB-06,MB-07,MB-08,MB-09,MB-10,MB-11,MB-14,MB-15,MB-16,MB-19
+mb_run MB-05,MB-06,MB-07,MB-08,MB-09,MB-10,MB-11,MB-14,MB-15,MB-16,MB-19,MB-21,MB-22,MB-23
 mb_compare

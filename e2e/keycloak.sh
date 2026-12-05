@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Runs the CIMD cases (MB-05 to MB-08) against Keycloak's experimental CIMD
-# support and compares each status with the expected file.
+# Runs the CIMD cases (MB-05 to MB-08, MB-21 to MB-23) against Keycloak's
+# experimental CIMD support and compares each status with the expected file.
 #
 #   KEYCLOAK_IMAGE=quay.io/keycloak/keycloak:26.8.2 EXPECT=e2e/expect/keycloak-26.8.2.txt e2e/keycloak.sh
 #
@@ -54,7 +54,7 @@ fi
 
 docker create --name mustbreak-run --network mustbreak-public --ip 11.250.0.3 \
   -v "$work:/w" -w /w "$runner" ./mustbreak as --profile profile.yaml \
-  --case MB-05,MB-06,MB-07,MB-08 --json >/dev/null
+  --case MB-05,MB-06,MB-07,MB-08,MB-21,MB-22,MB-23 --json >/dev/null
 docker network connect --ip 10.250.0.3 mustbreak-private mustbreak-run
 docker start -a mustbreak-run >"$work/as.json"
 

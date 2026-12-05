@@ -52,7 +52,7 @@ func (a *AS) fetchCIMD(hc *http.Client, public map[string]bool, id string) *ASCl
 		return nil
 	}
 	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode != http.StatusOK {
+	if resp.StatusCode != http.StatusOK && !a.Vuln.AcceptNon200 {
 		return nil
 	}
 	var r io.Reader = resp.Body
@@ -66,6 +66,9 @@ func (a *AS) fetchCIMD(hc *http.Client, public map[string]bool, id string) *ASCl
 	var doc struct {
 		ClientID     string   `json:"client_id"`
 		RedirectURIs []string `json:"redirect_uris"`
+		AuthMethod   string   `json:"token_endpoint_auth_method"`
+		AuthMethods  []string `json:"token_endpoint_auth_methods_supported"`
+		GrantTypes   []string `json:"grant_types"`
 	}
 	if json.Unmarshal(b, &doc) != nil {
 		return nil
@@ -73,7 +76,43 @@ func (a *AS) fetchCIMD(hc *http.Client, public map[string]bool, id string) *ASCl
 	if doc.ClientID != id && !a.Vuln.SkipClientIDCheck {
 		return nil
 	}
+	if !cimdAuthOK(doc.AuthMethod, doc.AuthMethods) && !a.Vuln.AcceptSharedSecret {
+		return nil
+	}
+	if !cimdGrantsOK(doc.GrantTypes) && !a.Vuln.IgnoreGrantTypes {
+		return nil
+	}
 	return &ASClient{ID: id, RedirectURIs: doc.RedirectURIs}
+}
+
+// cimdAuthOK applies CIMD §5 for an AS whose only method for CIMD clients
+// is none: the plural property wins, then the singular one, and a document
+// with neither means none.
+func cimdAuthOK(method string, methods []string) bool {
+	if methods != nil {
+		for _, m := range methods {
+			if m == "none" {
+				return true
+			}
+		}
+		return false
+	}
+	return method == "" || method == "none"
+}
+
+// cimdGrantsOK applies CIMD §6: the document's grant_types must share at
+// least one value with what the AS supports. Absent means the RFC 7591
+// default, authorization_code.
+func cimdGrantsOK(grants []string) bool {
+	if grants == nil {
+		return true
+	}
+	for _, g := range grants {
+		if g == "authorization_code" || g == "refresh_token" {
+			return true
+		}
+	}
+	return false
 }
 
 // specialUse reports whether host is, or resolves to, a loopback, private,

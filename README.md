@@ -150,6 +150,8 @@ Limits of the cases as written:
 
 CI runs MB-05 to MB-08, MB-10, MB-11, MB-17 and MB-19 against dex v2.46.1 and a dex master build, MB-05 to MB-08 against the experimental CIMD support in Keycloak 26.8.2 and a Keycloak nightly build, and the client cases against the MCP client in modelcontextprotocol/go-sdk v1.9.0 ([e2e](e2e)).
 
+The released versions fail one case each, for bugs that are public and fixed on the main branch but not in a release yet: MB-17 on dex v2.46.1 ([dexidp/dex#4828](https://github.com/dexidp/dex/pull/4828)) and MB-05 on Keycloak 26.8.2 ([keycloak/keycloak#53812](https://github.com/keycloak/keycloak/issues/53812), fixed by [#53912](https://github.com/keycloak/keycloak/pull/53912)). The dex master and Keycloak nightly runs pass both.
+
 ## License
 
 [Apache-2.0](LICENSE)

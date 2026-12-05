@@ -70,7 +70,8 @@ type Authorize struct {
 // through (a form, a single-page app). {url} is the whole authorization
 // request. The command logs in as a test user and prints, as its last line,
 // the Location the AS finally redirected to, or "HTTP <status>" if it ended
-// on another response.
+// on another response. It sends the request as given and only logs in: an
+// error page is the AS's answer, so it prints "HTTP <status>" for it.
 type Login struct {
 	Run     string        `yaml:"run"`
 	Timeout time.Duration `yaml:"timeout"`

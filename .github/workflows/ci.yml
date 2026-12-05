@@ -65,6 +65,35 @@ jobs:
           EXPECT: ${{ matrix.expect }}
         run: e2e/run.sh
 
+  e2e-keycloak:
+    name: e2e (Keycloak ${{ matrix.name }})
+    # Pinned by digest. 26.8.2 fetches CIMD documents from private
+    # addresses; nightly has the check (keycloak/keycloak#53812).
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: 26.8.2
+            image: quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3
+            expect: e2e/expect/keycloak-26.8.2.txt
+          - name: nightly
+            image: quay.io/keycloak/keycloak:nightly@sha256:3e4d90f9efcef3ec230dce60d05ab0b57003492086164b5be3f11b04c124b0ff
+            expect: e2e/expect/keycloak-nightly.txt
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Run against Keycloak
+        env:
+          KEYCLOAK_IMAGE: ${{ matrix.image }}
+          EXPECT: ${{ matrix.expect }}
+        run: e2e/keycloak.sh
+
   e2e-gosdk:
     name: e2e (go-sdk client)
     runs-on: ubuntu-latest

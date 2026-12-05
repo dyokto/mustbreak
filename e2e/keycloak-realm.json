@@ -1,0 +1,39 @@
+{
+  "realm": "mb",
+  "enabled": true,
+  "sslRequired": "none",
+  "clientProfiles": {
+    "profiles": [
+      {
+        "name": "cimd",
+        "executors": [
+          {
+            "executor": "client-id-metadata-document",
+            "configuration": {
+              "cimd-allow-http-scheme": "true",
+              "cimd-allow-permitted-domains": ["11.250.0.3", "10.250.0.3"]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "clientPolicies": {
+    "policies": [
+      {
+        "name": "cimd",
+        "enabled": true,
+        "conditions": [
+          {
+            "condition": "client-id-uri",
+            "configuration": {
+              "client-id-uri-scheme": ["http"],
+              "client-id-uri-allow-permitted-domains": ["11.250.0.3", "10.250.0.3"]
+            }
+          }
+        ],
+        "profiles": ["cimd"]
+      }
+    ]
+  }
+}

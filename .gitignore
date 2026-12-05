@@ -4,3 +4,4 @@ coverage.out
 *.test
 /bin/
 demo/.render-*.tape
+.e2e/

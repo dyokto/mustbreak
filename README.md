@@ -9,6 +9,11 @@ Negative tests for OAuth, MCP authorization, ID-JAG and AuthZEN implementations.
 
 Conformance suites check that an implementation does what the spec describes. `mustbreak` only checks what happens when someone sends what the spec forbids: a Client ID Metadata Document URL that resolves to a private address, an ID-JAG addressed to another authorization server, a token minted for a different resource.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="demo/demo-dark.gif">
+  <img alt="mustbreak lists MB-10 and MB-11 with their RFC 7636 and RFC 9700 sections, then runs them against a deliberately broken local authorization server: both FAIL, showing that it redeemed a code with a wrong code_verifier and redirected to redirect_uri variants with a trailing slash, an extra path segment and an added query; against the fixed server both PASS" src="demo/demo-light.gif" width="800">
+</picture>
+
 ## Install
 
 The [quick start](docs/quickstart.md) goes from install to a PDP that fails a case and one that passes it, then an MCP client, all on loopback. Docs site: <https://dyokto.github.io/mustbreak/>.

@@ -51,6 +51,8 @@ Common flags:
 --json                 # machine-readable result (schema mustbreak.results/v1)
 --fail-on must         # exit 2 if a MUST-level case fails or cannot run (must | should | any)
 -v                     # print the evidence for every case
+--cacert ca.pem        # trust this CA for the target instead of the system roots
+--cert c.pem --key k.pem  # present a client certificate (mutual TLS)
 ```
 
 Each case reports `pass`, `fail`, `skip` (the target does not support the feature, or the profile does not give what the case needs) or `error` (the case could not run). A case decides from what the target sends back, or from what `mustbreak`'s own listeners receive. Where a pass could come from a broken setup, the case first runs an honest attempt (the right `code_verifier`, a valid token, honest metadata) and reports `error` if that does not work.

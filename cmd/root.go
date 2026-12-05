@@ -3,6 +3,7 @@ package cmd
 import (
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"io"
@@ -34,6 +35,9 @@ type flags struct {
 	json     bool
 	failOn   string
 	insecure bool
+	cacert   string
+	cert     string
+	key      string
 	timeout  time.Duration
 	wait     time.Duration
 	verbose  bool
@@ -79,6 +83,9 @@ not own.`,
 	pf.BoolVar(&fl.json, "json", false, "print JSON")
 	pf.StringVar(&fl.failOn, "fail-on", "", "exit 2 if a case at this level or stronger fails or cannot run (must|should|any)")
 	pf.BoolVar(&fl.insecure, "insecure", false, "do not verify the target's TLS certificate (local builds only)")
+	pf.StringVar(&fl.cacert, "cacert", "", "PEM CA bundle that the target's TLS certificate must chain to, instead of the system roots")
+	pf.StringVar(&fl.cert, "cert", "", "PEM client certificate to present to the target (mutual TLS); needs --key")
+	pf.StringVar(&fl.key, "key", "", "PEM private key for --cert")
 	pf.DurationVar(&fl.timeout, "timeout", 10*time.Second, "time limit per HTTP request")
 	pf.DurationVar(&fl.wait, "wait", 0, "how long to wait for the target to act on its own (default 3s, client 60s)")
 	pf.BoolVarP(&fl.verbose, "verbose", "v", false, "print the evidence for every case, not only fails and errors")
@@ -230,11 +237,43 @@ func applyFlags(p *profile.Profile, fl flags) {
 	}
 }
 
+// clientTLS is the TLS configuration for requests to the target.
+func clientTLS(fl flags) (*tls.Config, error) {
+	cfg := &tls.Config{MinVersion: tls.VersionTLS12}
+	if fl.insecure {
+		cfg.InsecureSkipVerify = true //nolint:gosec // opt-in for local builds
+	}
+	if fl.cacert != "" {
+		pemBytes, err := os.ReadFile(fl.cacert)
+		if err != nil {
+			return nil, fmt.Errorf("--cacert: %w", err)
+		}
+		pool := x509.NewCertPool()
+		if !pool.AppendCertsFromPEM(pemBytes) {
+			return nil, fmt.Errorf("--cacert: no certificate in %s", fl.cacert)
+		}
+		cfg.RootCAs = pool
+	}
+	if (fl.cert == "") != (fl.key == "") {
+		return nil, errors.New("--cert and --key go together")
+	}
+	if fl.cert != "" {
+		pair, err := tls.LoadX509KeyPair(fl.cert, fl.key)
+		if err != nil {
+			return nil, fmt.Errorf("--cert/--key: %w", err)
+		}
+		cfg.Certificates = []tls.Certificate{pair}
+	}
+	return cfg, nil
+}
+
 func setup(role check.Role, p *profile.Profile, fl flags, errw io.Writer) (*check.Target, string, func(), error) {
 	tr := http.DefaultTransport.(*http.Transport).Clone()
-	if fl.insecure {
-		tr.TLSClientConfig = &tls.Config{InsecureSkipVerify: true} //nolint:gosec // opt-in for local builds
+	tlsConfig, err := clientTLS(fl)
+	if err != nil {
+		return nil, "", func() {}, err
 	}
+	tr.TLSClientConfig = tlsConfig
 	hc := &http.Client{Transport: tr, Timeout: fl.timeout, CheckRedirect: oauth.NoRedirect}
 	t := &check.Target{P: p, HTTP: hc, Wait: 3 * time.Second}
 	if fl.wait != 0 {

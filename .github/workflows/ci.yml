@@ -119,7 +119,7 @@ jobs:
 
       - uses: ./
         with:
-          version: v0.1.1
+          version: v0.1.2
           args: list --json
 
   lint:

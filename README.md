@@ -123,6 +123,9 @@ Level is the strongest keyword the cited text uses for the expected behaviour.
 | MB-18 | rs | RFC 8725 §2.1, §3.1 | MUST | JWT access token with `alg: none`, or signed with HS256 using the AS's public key as the HMAC secret | 401 |
 | MB-19 | as | RFC 7591 §5, §3.2.2 | MUST | Dynamic registration with a `redirect_uris` entry that is plain `http` on a non-localhost host | `invalid_redirect_uri` |
 | MB-20 | pdp | AuthZEN Authorization API 1.0 §10.1.1, §10.1.2, §7.2.1 | MUST | Evaluation request missing a required attribute (for example `subject.type`); an evaluations batch where one item errors | 400 for the missing attribute; the failing item's `decision` is `false` |
+| MB-21 | as | CIMD §6, §6.1 | MUST | `client_id` URL that answers 404 with an otherwise valid metadata document | AS treats it as an error; no redirect to the client |
+| MB-22 | as | CIMD §4.1, §5 | MUST | Metadata document whose `token_endpoint_auth_methods_supported` lists only `client_secret_basic` and `client_secret_post` | Authorization request aborted (`invalid_client`); no redirect to the client |
+| MB-23 | as | CIMD §6 | MUST | Metadata document whose `grant_types` has nothing in common with the AS's | Request rejected (`invalid_client`); no redirect to the client |
 
 Cases taken from fixes that already landed:
 
@@ -141,7 +144,7 @@ Cases taken from fixes that already landed:
 
 Limits of the cases as written:
 
-- MB-05 to MB-08 need the AS to reach `mustbreak`'s listener. A compliant AS will not fetch from a special-use address, so all four need a `public_url` it will fetch from; otherwise they report `error`. For `private_url`, prefer a special-use address other than loopback (such as `host.docker.internal`): CIMD §10.7 lets a development setup fetch loopback URLs.
+- MB-05 to MB-08 and MB-21 to MB-23 need the AS to reach `mustbreak`'s listener. A compliant AS will not fetch from a special-use address, so they need a `public_url` it will fetch from; otherwise they report `error`. For `private_url`, prefer a special-use address other than loopback (such as `host.docker.internal`): CIMD §10.7 lets a development setup fetch loopback URLs.
 - MB-01 and MB-02 need a client that starts from the resource URL (`--run` or a manual connect). With `--run`, MB-12 can only check a forged `state`, and skips a client that sends PKCE; the two-session login CSRF needs `--login-url`. The hostile token endpoint checks PKCE, so a client protected by PKCE alone passes.
 - MB-13 skips a `--login-url` client unless the profile sets `client.rfc9207`; RFC 9207 binds only clients that implement it.
 - MB-17 fails only when the mismatched UserInfo values show up: in the page, the `--run` output, or the ID Token a `client.downstream` gets. A login that succeeds without showing them is an `error`.

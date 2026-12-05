@@ -29,7 +29,7 @@ func TestListJSON(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &cases); err != nil {
 		t.Fatal(err)
 	}
-	if len(cases) != 20 || cases[0]["id"] != "MB-01" || cases[19]["id"] != "MB-20" {
+	if len(cases) != 23 || cases[0]["id"] != "MB-01" || cases[22]["id"] != "MB-23" {
 		t.Fatalf("got %d cases: %v", len(cases), cases)
 	}
 }

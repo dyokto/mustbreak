@@ -41,6 +41,10 @@ type ASVuln struct {
 	FollowRedirects   bool // follow redirects when fetching the document
 	SkipClientIDCheck bool // accept a document whose client_id is not its URL
 	NoSizeLimit       bool // read documents of any size
+	// MB-21 to MB-23 (CIMD)
+	AcceptNon200       bool // use a document served with a status other than 200
+	AcceptSharedSecret bool // take a document that offers only shared-secret auth methods
+	IgnoreGrantTypes   bool // take a document whose grant_types the AS does not support
 	// MB-19 (DCR)
 	AllowHTTPRedirect bool   // register plain-http redirect_uris on remote hosts
 	DCRErrorStr       string // error code for a bad redirect_uri, default invalid_redirect_uri

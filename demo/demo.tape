@@ -18,16 +18,21 @@ Enter
 Sleep 300ms
 Show
 
-# Two authorization server cases and the spec text each one enforces.
-Type `mustbreak list | grep -A1 -E "^MB-(10|11) "`
+# Every case, one line each: its role, the spec level and the attack.
+Type `mustbreak list | grep "^MB"`
 Sleep 400ms
 Enter
 Wait
-Sleep 2s
+Sleep 5s
+Hide
+Type "clear"
+Enter
+Sleep 300ms
+Show
 
-# demo/target with its refusals switched off: both cases fail, with the
-# requests that got through.
-Type "mustbreak as --profile broken.yaml --case MB-10,MB-11"
+# demo/target with its refusals switched off: the three PKCE and
+# redirect_uri cases fail, with the requests that got through.
+Type "mustbreak as --profile broken.yaml --case MB-09,MB-10,MB-11"
 Sleep 400ms
 Enter
 Wait
@@ -39,7 +44,25 @@ Sleep 300ms
 Show
 
 # The same AS with the refusals in place.
-Type "mustbreak as --profile fixed.yaml --case MB-10,MB-11"
+Type "mustbreak as --profile fixed.yaml --case MB-09,MB-10,MB-11"
+Sleep 400ms
+Enter
+Wait
+Sleep 3s
+Hide
+Type "clear"
+Enter
+Sleep 300ms
+Show
+
+# Another role: an AuthZEN PDP that evaluates incomplete requests, then one
+# that answers them with 400.
+Type "mustbreak pdp --url http://127.0.0.1:19411"
+Sleep 400ms
+Enter
+Wait
+Sleep 4s
+Type "mustbreak pdp --url http://127.0.0.1:19412"
 Sleep 400ms
 Enter
 Wait

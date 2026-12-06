@@ -50,6 +50,35 @@ The client cases dex runs as an OIDC client (MB-17) are in [e2e/expect/](../e2e/
 7. Keycloak shows its login page for a document it must refuse, and the case does not read a page as either answer ([keycloak/keycloak#55829](https://github.com/keycloak/keycloak/issues/55829), [#55830](https://github.com/keycloak/keycloak/issues/55830)).
 8. The server redirects to the client with a code. Both requirements, `token_endpoint_auth_methods_supported` and the `grant_types` intersection, were added in CIMD draft -03 (November 2026), so this is not reported as a bug.
 
+## Resource servers, PDPs and web clients
+
+The other roles run on loopback, without the two docker networks. Each script compares its statuses with a file in [e2e/expect/](../e2e/expect), and CI runs all of them.
+
+| Target | Role | Version | License | Script | Setup |
+| --- | --- | --- | --- | --- | --- |
+| [FastMCP](https://github.com/PrefectHQ/fastmcp) | rs | 4.2.7 (locked in [server.py.lock](../e2e/fastmcp/server.py.lock)) | Apache-2.0 | [fastmcp.sh](../e2e/fastmcp.sh) | Two servers behind FastMCP's `JWTVerifier` with the server's URL as `audience`: one with a tool (MB-03, MB-18), one a FastMCP proxy with default settings in front of mustbreak's listener (MB-04). Tokens come from [e2e/tokenas](../e2e/tokenas), a stand-in AS that puts the RFC 8707 `resource` in `aud` |
+| [opa-authzen-plugin](https://github.com/dyokto/opa-authzen-plugin) | pdp | 0.13.0 | Apache-2.0 | [authzen.sh](../e2e/authzen.sh) | The policy in [e2e/authzen/opa/](../e2e/authzen/opa) |
+| [OpenFGA](https://github.com/openfga/openfga) | pdp | v1.23.0 | Apache-2.0 | [authzen.sh](../e2e/authzen.sh) | `--experimentals=authzen`; a store with one tuple, `user:mb-alice` `read` `document:mb-doc` |
+| [oauth2-proxy](https://github.com/oauth2-proxy/oauth2-proxy) | client | v7.15.6 | MIT | [oauth2-proxy.sh](../e2e/oauth2-proxy.sh) | OIDC provider pointed at mustbreak's hostile OP; mustbreak is the browser and starts each login at `/oauth2/start` |
+| [go-sdk](https://github.com/modelcontextprotocol/go-sdk) | client | v1.9.0 | Apache-2.0 and MIT | [gosdk.sh](../e2e/gosdk.sh) | Its MCP client with the authorization code flow, run once per attempt |
+
+| Case | Level | Target | Result |
+| --- | --- | --- | --- |
+| MB-01 PRM whose `resource` is not the derived URL | MUST | go-sdk v1.9.0 | pass |
+| MB-02 `resource_metadata` pointing to another resource's metadata | MUST | go-sdk v1.9.0 | pass |
+| MB-03 Token for another resource | MUST | FastMCP 4.2.7 | pass |
+| MB-04 Client's token passed through upstream | MUST NOT | FastMCP 4.2.7 proxy | fail (1) |
+| MB-12 Attacker's authorization response in the victim's session | MUST | oauth2-proxy v7.15.6 | pass |
+| MB-13 Wrong or missing `iss` | MUST | go-sdk v1.9.0 | pass |
+| MB-18 `alg: none` and HS256 keyed with the AS's public key | MUST | FastMCP 4.2.7 | pass |
+| MB-20 Missing required attribute; broken batch item | MUST | opa-authzen-plugin 0.13.0 | pass |
+| MB-20 Missing required attribute; broken batch item | MUST | OpenFGA v1.23.0 | pass (2) |
+
+### Notes on these runs
+
+1. A FastMCP proxy forwards the incoming `Authorization` header to its backend by default, so the client's token, issued for the proxy, reaches the upstream server. This is FastMCP's documented default ([PrefectHQ/fastmcp#5462](https://github.com/PrefectHQ/fastmcp/pull/5462)). With `ProxyClient(..., forward_incoming_headers=False)` the case passes; that was checked with the same script and the setting changed.
+2. OpenFGA refuses a batch with a broken item as a whole with HTTP 400 instead of answering `decision: false` for that item. 400 Bad Request is one of the error responses AuthZEN 1.0 §10.1.2 lists, and no item is allowed, so the case reads it as a refusal.
+
 ## Adding a server
 
 Write an e2e script on [e2e/lib.sh](../e2e/lib.sh): start the server with `mb_target`, configure test clients and a user, write a profile and call `mb_run` with the cases. If its login page is not a plain HTML form, add a login kind to [e2e/login](../e2e/login). Add the script to the `e2e-as` job in [ci.yml](../.github/workflows/ci.yml) with the image pinned by digest, and a column here. A fail goes to the server's maintainers, by the route their security policy asks for, before it is listed.

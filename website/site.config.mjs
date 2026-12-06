@@ -23,6 +23,7 @@ export default {
     { src: 'docs/quickstart.md', slug: 'quickstart' },
     { src: 'README.md', slug: 'overview', title: 'Overview' },
     { src: 'docs/interop.md', slug: 'interop', title: 'Interop results' },
+    { src: 'docs/cases.md', slug: 'cases', title: 'Cases' },
     { src: 'SECURITY.md', slug: 'security', title: 'Security policy', group: 'Project' },
     { src: 'CONTRIBUTING.md', slug: 'contributing', title: 'Contributing', group: 'Project' },
   ],

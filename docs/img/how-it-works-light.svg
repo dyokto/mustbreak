@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1070" height="330" viewBox="0 0 1070 330" font-family="ui-monospace, 'JetBrains Mono', 'SFMono-Regular', Menlo, Consolas, monospace" role="img" aria-labelledby="t d">
+<title id="t">How mustbreak tests a target</title>
+<desc id="d">Server cases: mustbreak sends a request the spec forbids to an authorization server, MCP server or AuthZEN PDP; a refusal is a pass, an acceptance is a fail. Client cases: the client under test connects to mustbreak, which plays a hostile authorization server, MCP server or OpenID provider, and must refuse what it sends. Each case first makes an honest attempt; if that does not work the case reports error, never pass.</desc>
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#FF5B14"/></marker><marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#2F7D4F"/></marker></defs>
+<rect width="1070" height="330" rx="10" fill="#F4F1EA"/>
+<text x="28" y="40" font-size="12" letter-spacing="1" font-weight="700" fill="#121214">SERVER CASES</text>
+<text x="28" y="58" font-size="11.5" fill="#6B675F">as · rs · pdp: mustbreak attacks</text>
+<rect x="28" y="90" width="170" height="70" rx="8" fill="#FF5B14" stroke="#FF5B14" stroke-width="1.5"/>
+<text x="113" y="122" font-size="15" font-weight="700" fill="#121214" text-anchor="middle">mustbreak</text>
+<text x="113" y="142" font-size="11" fill="#121214" text-anchor="middle">the attacker</text>
+<rect x="338" y="90" width="170" height="70" rx="8" fill="#FFFFFF" stroke="#DCD6CA" stroke-width="1.5"/>
+<text x="423" y="122" font-size="15" font-weight="700" fill="#121214" text-anchor="middle">your server</text>
+<text x="423" y="142" font-size="11" fill="#6B675F" text-anchor="middle">AS · MCP server · PDP</text>
+<line x1="204" y1="112" x2="332" y2="112" stroke="#FF5B14" stroke-width="2" marker-end="url(#ar)"/>
+<text x="268" y="104" font-size="11" fill="#121214" text-anchor="middle">forbidden request</text>
+<line x1="332" y1="140" x2="204" y2="140" stroke="#2F7D4F" stroke-width="2" stroke-dasharray="5 3" marker-end="url(#ag)"/>
+<text x="268" y="156" font-size="11" fill="#121214" text-anchor="middle">its answer</text>
+<line x1="535" y1="28" x2="535" y2="176" stroke="#DCD6CA"/>
+<text x="562" y="40" font-size="12" letter-spacing="1" font-weight="700" fill="#121214">CLIENT CASES</text>
+<text x="562" y="58" font-size="11.5" fill="#6B675F">client: mustbreak is the hostile server</text>
+<rect x="562" y="90" width="170" height="70" rx="8" fill="#FFFFFF" stroke="#DCD6CA" stroke-width="1.5"/>
+<text x="647" y="122" font-size="15" font-weight="700" fill="#121214" text-anchor="middle">your client</text>
+<text x="647" y="142" font-size="11" fill="#6B675F" text-anchor="middle">MCP client · web app</text>
+<rect x="872" y="90" width="170" height="70" rx="8" fill="#FF5B14" stroke="#FF5B14" stroke-width="1.5"/>
+<text x="957" y="122" font-size="15" font-weight="700" fill="#121214" text-anchor="middle">mustbreak</text>
+<text x="957" y="142" font-size="11" fill="#121214" text-anchor="middle">hostile AS · RS · OP</text>
+<line x1="738" y1="112" x2="866" y2="112" stroke="#2F7D4F" stroke-width="2" stroke-dasharray="5 3" marker-end="url(#ag)"/>
+<text x="802" y="104" font-size="11" fill="#121214" text-anchor="middle">connects, logs in</text>
+<line x1="866" y1="140" x2="738" y2="140" stroke="#FF5B14" stroke-width="2" marker-end="url(#ar)"/>
+<text x="802" y="156" font-size="11" fill="#121214" text-anchor="middle">forbidden answer</text>
+<rect x="28" y="196" width="1014" height="104" rx="8" fill="none" stroke="#DCD6CA"/>
+<rect x="48" y="212" width="52" height="20" rx="4" fill="#2F7D4F"/><text x="74" y="226" font-size="11.5" font-weight="700" fill="#F4F1EA" text-anchor="middle">pass</text>
+<text x="116" y="226" font-size="12.5" fill="#121214">the target refused, as the spec requires</text>
+<rect x="48" y="240" width="52" height="20" rx="4" fill="#FF5B14"/><text x="74" y="254" font-size="11.5" font-weight="700" fill="#121214" text-anchor="middle">FAIL</text>
+<text x="116" y="254" font-size="12.5" fill="#121214">the target accepted what the spec forbids</text>
+<rect x="49" y="269" width="50" height="18" rx="4" fill="none" stroke="#B26F0C" stroke-width="1.5" stroke-dasharray="3 2"/><text x="74" y="282" font-size="11.5" fill="#B26F0C" text-anchor="middle">error</text>
+<text x="116" y="282" font-size="12.5" fill="#121214">the honest attempt that runs first did not work, so a refusal would prove nothing</text>
+</svg>

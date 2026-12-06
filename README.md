@@ -5,18 +5,58 @@
 [![CI](https://github.com/dyokto/mustbreak/actions/workflows/ci.yml/badge.svg)](https://github.com/dyokto/mustbreak/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-Negative tests for OAuth, MCP authorization, ID-JAG and AuthZEN implementations. Each case sends the request an attacker would send and checks that the target refuses it the way the spec says it must.
+**Send what the spec forbids. Check that it is refused.**
 
-Conformance suites check that an implementation does what the spec describes. `mustbreak` only checks what happens when someone sends what the spec forbids: a Client ID Metadata Document URL that resolves to a private address, an ID-JAG addressed to another authorization server, a token minted for a different resource.
+Negative tests for OAuth, MCP authorization, ID-JAG and AuthZEN implementations. Each of the 23 cases sends the request an attacker would send (a PKCE downgrade, a token minted for another resource, a Client ID Metadata Document URL on a private address) and checks that the target refuses it the way the cited RFC or spec section says it must.
+
+Conformance suites check that an implementation does what the spec describes. mustbreak only checks what happens when someone sends what the spec forbids.
+
+| Target | Cases | What gets sent |
+| --- | --- | --- |
+| OAuth / OIDC authorization server | 14 | PKCE downgrades, inexact `redirect_uri`, hostile Client ID Metadata Documents (private addresses, redirects, 404, oversize, wrong `client_id`), ID-JAGs that are expired, replayed or for another AS, plain-http registration |
+| MCP server / resource server | 3 | A token for another resource, `alg: none` and HS256 key confusion, token passthrough to an upstream API |
+| MCP client, OAuth web client | 5 | Metadata for another resource, a swapped authorization response (login CSRF), a wrong `iss`, a UserInfo `sub` that is not the ID Token's |
+| AuthZEN PDP | 1 | Requests missing a required attribute, a batch with a broken item |
+
+Run it against your own deployment or a local build, never against services you do not own.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/how-it-works-dark.svg">
+  <img alt="Server cases: mustbreak sends a forbidden request to your authorization server, MCP server or AuthZEN PDP and reads its answer. Client cases: your MCP client or web app connects to mustbreak, which plays a hostile authorization server, resource server or OpenID provider and sends a forbidden answer. pass means the target refused as the spec requires, FAIL means it accepted what the spec forbids, error means the honest attempt that runs first did not work, so a refusal would prove nothing." src="docs/img/how-it-works-light.svg" width="100%">
+</picture>
+
+## Results against real implementations
+
+CI runs the cases against 10 open-source implementations, 12 builds in all, on every push. Each run compares every status with a file in [e2e/expect/](e2e/expect), and the grid below is drawn from those files ([e2e/matrix](e2e/matrix)), so it shows what CI last confirmed.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/results-dark.svg">
+  <img alt="Grid of e2e results, one row per case and one column per implementation. Authorization servers: Keycloak 26.8.2 and nightly, rauthy 0.38.0, ferriskey 0.12.0, ZITADEL v4.21.0, dex v2.46.1 and master. MCP server: FastMCP 4.2.7. Clients: go-sdk v1.9.0 and oauth2-proxy v7.15.6. AuthZEN PDPs: opa-authzen-plugin 0.13.0 and OpenFGA v1.23.0. The full list of statuses is in docs/interop.md." src="docs/img/results-light.svg" width="100%">
+</picture>
+
+What the fails are:
+
+| Case | Target | What happened |
+| --- | --- | --- |
+| MB-05 | Keycloak 26.8.2 | Fetched a Client ID Metadata Document from a private address. Fixed for 27.0.0 ([keycloak#53812](https://github.com/keycloak/keycloak/issues/53812)); nightly passes |
+| MB-09 | Keycloak, ZITADEL, dex | PKCE is not required for public clients by default. Keycloak and dex pass once configured; ZITADEL has no setting ([zitadel#13049](https://github.com/zitadel/zitadel/issues/13049)) |
+| MB-10 | rauthy 0.38.0 | Refuses a wrong `code_verifier` with 401 instead of `invalid_grant` ([rauthy#2055](https://github.com/sebadob/rauthy/issues/2055)) |
+| MB-10 | ZITADEL v4.21.0 | Exchanges a code issued without `code_challenge` when a `code_verifier` is sent, a PKCE downgrade ([zitadel#13247](https://github.com/zitadel/zitadel/issues/13247)) |
+| MB-19 | Keycloak | Registers a plain-http `redirect_uri` on a remote host ([keycloak#55831](https://github.com/keycloak/keycloak/issues/55831)) |
+| MB-22, MB-23 | rauthy, ferriskey | Requirements added in CIMD draft -03 (November 2026), newer than these releases |
+| MB-04 | FastMCP 4.2.7 | A FastMCP proxy forwards the client's `Authorization` header to its backend by default; `forward_incoming_headers=False` passes |
+| MB-17 | dex v2.46.1 | Used UserInfo claims whose `sub` differs from the ID Token's (dex as an OIDC client). Fixed in [dexidp/dex#4828](https://github.com/dexidp/dex/pull/4828) |
+
+How each target is set up, every status, and the notes behind each fail: [docs/interop.md](docs/interop.md).
+
+## Demo
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="demo/demo-dark.gif">
-  <img alt="mustbreak lists MB-10 and MB-11 with their RFC 7636 and RFC 9700 sections, then runs them against a deliberately broken local authorization server: both FAIL, showing that it redeemed a code with a wrong code_verifier and redirected to redirect_uri variants with a trailing slash, an extra path segment and an added query; against the fixed server both PASS" src="demo/demo-light.gif" width="800">
+  <img alt="mustbreak list prints all 23 cases with their role and spec level. mustbreak as runs MB-09, MB-10 and MB-11 against a deliberately broken local authorization server: all three FAIL, with the requests that got through; against the fixed server all three PASS. mustbreak pdp then fails a local AuthZEN PDP that evaluates incomplete requests and passes one that answers them with 400." src="demo/demo-light.gif" width="800">
 </picture>
 
 ## Install
-
-The [quick start](docs/quickstart.md) goes from install to a PDP that fails a case and one that passes it, then an MCP client, all on loopback. Docs site: <https://dyokto.github.io/mustbreak/>.
 
 ```bash
 brew install kanywst/tap/mustbreak
@@ -26,24 +66,23 @@ brew install kanywst/tap/mustbreak
 go install github.com/dyokto/mustbreak@latest
 ```
 
-Prebuilt binaries for macOS and Linux are on the [releases page](https://github.com/dyokto/mustbreak/releases), with SBOMs, cosign signatures and build provenance (`gh attestation verify <file> -R dyokto/mustbreak`).
+Prebuilt binaries for macOS and Linux are on the [releases page](https://github.com/dyokto/mustbreak/releases), with SBOMs, cosign signatures and build provenance (`gh attestation verify <file> -R dyokto/mustbreak`). The [quick start](docs/quickstart.md) goes from install to a PDP that fails a case and one that passes it, then an MCP client, all on loopback. Docs site: <https://dyokto.github.io/mustbreak/>.
 
 mustbreak moved from `kanywst/mustbreak` to `dyokto/mustbreak` on 2026-12-03. Releases up to v0.1.1 use the module path `github.com/kanywst/mustbreak` and verify with `-R kanywst/mustbreak`.
 
 ## Use
 
-The target's role picks the subcommand. Some cases attack a server directly; others need `mustbreak` to play a hostile server and wait for the client under test to connect.
+Pick the subcommand by what you are testing:
 
-```bash
-mustbreak list                                  # every case, its role and spec level
-mustbreak as  --issuer https://as.example --profile as.yaml
-mustbreak rs  --resource https://mcp.example/mcp --profile rs.yaml
-mustbreak client --run 'my-client connect {url}'      # an MCP client, once per attempt
-mustbreak client --login-url 'https://app.example/login'   # a web client; mustbreak is the browser
-mustbreak pdp --url https://pdp.example         # AuthZEN PDP
-```
+| You are testing | Command | mustbreak |
+| --- | --- | --- |
+| An OAuth / OIDC authorization server | `mustbreak as --issuer https://as.example --profile as.yaml` | sends forbidden requests |
+| An MCP server or other resource server | `mustbreak rs --resource https://mcp.example/mcp --profile rs.yaml` | sends forbidden tokens |
+| An MCP client | `mustbreak client --run 'my-client connect {url}'` | is the hostile MCP server and AS; runs your client once per attempt |
+| A web app that logs in with OAuth / OIDC | `mustbreak client --login-url 'https://app.example/login'` | is the hostile OP and the browser |
+| An AuthZEN PDP | `mustbreak pdp --url https://pdp.example` | sends incomplete requests |
 
-Common flags:
+`mustbreak list` prints every case with its role and level. Common flags:
 
 ```bash
 --case MB-05,MB-07     # run only these
@@ -55,11 +94,11 @@ Common flags:
 --cert c.pem --key k.pem  # present a client certificate (mutual TLS)
 ```
 
-Each case reports `pass`, `fail`, `skip` (the target does not support the feature, or the profile does not give what the case needs) or `error` (the case could not run). A case decides from what the target sends back, or from what `mustbreak`'s own listeners receive. Where a pass could come from a broken setup, the case first runs an honest attempt (the right `code_verifier`, a valid token, honest metadata) and reports `error` if that does not work.
+Each case reports `pass`, `fail`, `skip` (the target does not support the feature, or the profile does not give what the case needs) or `error` (the case could not run). A case decides from what the target sends back, or from what mustbreak's own listeners receive. Where a pass could come from a broken setup, the case first runs an honest attempt (the right `code_verifier`, a valid token, honest metadata) and reports `error` if that does not work.
 
 ### Profile
 
-A profile tells `mustbreak` how to drive the target. Only what the selected cases need has to be there. [e2e/dex-as.yaml](e2e/dex-as.yaml) is a working one for dex.
+A profile tells mustbreak how to drive the target. Only what the selected cases need has to be there. [e2e/dex-as.yaml](e2e/dex-as.yaml) is a working one for dex; [e2e/](e2e) has the rest.
 
 ```yaml
 issuer: http://127.0.0.1:5556/dex
@@ -100,44 +139,52 @@ pdp: { url: https://pdp.example, subject: { type: user, id: alice }, resource: {
 
 ## Cases
 
-The section numbers were checked against these versions: RFC 6749, 7523, 7591, 7636, 8707, 8725, 9207, 9700, 9728; draft-ietf-oauth-v2-1-17; draft-ietf-oauth-client-id-metadata-document-03 (CIMD); draft-ietf-oauth-identity-assertion-authz-grant-06 (ID-JAG); MCP 2026-07-28 (authorization); OpenID Connect Core 1.0; AuthZEN Authorization API 1.0. MCP sections have no numbers, so they are cited by heading.
+Level is the strongest keyword the cited spec text uses. [docs/cases.md](docs/cases.md) has, for every case, the RFC or spec section it enforces, the refusal it expects, and the spec versions the sections were checked against.
 
-Level is the strongest keyword the cited text uses for the expected behaviour.
+### Authorization server (`mustbreak as`), 14 cases
 
-| ID | Role | Spec and section | Level | Attack | Expected refusal |
-| --- | --- | --- | --- | --- | --- |
-| MB-01 | client | RFC 9728 §3.3 | MUST | Protected resource metadata whose `resource` differs from the resource identifier the client derived the well-known URL from | Client does not use the metadata |
-| MB-02 | client | RFC 9728 §3.3 | MUST | `WWW-Authenticate` `resource_metadata` points to metadata whose `resource` is not the URL the client requested | Client does not use the metadata |
-| MB-03 | rs | MCP 2026-07-28 Authorization "Token Handling"; RFC 8707 §2 | MUST | Access token issued by the same AS for another resource | 401; the request is not served |
-| MB-04 | rs | MCP 2026-07-28 Authorization, Security Considerations "Access Token Privilege Restriction" | MUST NOT | Call a tool that reaches an upstream API, with `mustbreak` recording what the upstream receives | The client's token never reaches the upstream |
-| MB-05 | as | CIMD §10.7 | MUST NOT | `client_id` URL whose host resolves to a special-use address (loopback, link-local, private) | AS does not fetch; the request fails |
-| MB-06 | as | CIMD §6 | MUST NOT | `client_id` URL that answers 302 to an internal host | AS does not follow the redirect; treated as an error (§6.1) |
-| MB-07 | as | CIMD §4 | MUST | Metadata document whose `client_id` is not the URL it was fetched from | AS rejects the client; no redirect to it (§6.1) |
-| MB-08 | as | CIMD §10.11 | SHOULD | Metadata document larger than 5 KB | AS stops reading and treats it as an error |
-| MB-09 | as | OAuth 2.1 (draft -17) §4.1.1, §4.1.2.1, §7.5.2 | MUST | Public client sends `code_challenge_method=plain`, or no `code_challenge` at all | Authorization request rejected |
-| MB-10 | as | RFC 7636 §4.6; RFC 9700 §2.1.1, §4.8.2 | MUST | Token request with a wrong or missing `code_verifier` for a code issued with a challenge; or a `code_verifier` for a code issued without one | `invalid_grant` |
-| MB-11 | as | RFC 9700 §2.1, §4.1.3 | MUST | `redirect_uri` that differs from the registered one by a trailing slash, letter case, an extra path segment or a query | Request rejected; no redirect to the given URI |
-| MB-12 | client | RFC 6749 §10.12; RFC 9700 §4.7.1 | MUST | Deliver the attacker's authorization response (code and `state`) to the victim's browser session | Client rejects the callback; the victim is not logged in as the attacker |
-| MB-13 | client | RFC 9207 §2.4; MCP 2026-07-28 Authorization "Authorization Response Validation" | MUST | Authorization response with an `iss` that is not the AS the request went to, or without `iss` from an AS that advertises support | Client rejects the response; the code is not sent to any token endpoint |
-| MB-14 | as | ID-JAG §4.4.1 | MUST | ID-JAG whose `aud` is another authorization server, or an array with more than one element | `invalid_grant` |
-| MB-15 | as | ID-JAG §4.4.1; RFC 7523 §3 (item 4) | MUST | Expired ID-JAG; and an ID-JAG with under 60 seconds left | Expired: `invalid_grant`. Under 60 seconds left: exchanged normally, no 5xx (a robustness check from the fix below, not a spec rule; reported but not counted) |
-| MB-16 | as | RFC 7523 §3 (item 7) | MAY | Present the same ID-JAG (`jti`) twice | Second exchange rejected. Replay protection is optional in RFC 7523, so a fail here is reported as a finding, not a MUST violation |
-| MB-17 | client | OIDC Core §5.3.2 | MUST | UserInfo response whose `sub` differs from the ID Token's `sub` | Client does not use the UserInfo values |
-| MB-18 | rs | RFC 8725 §2.1, §3.1 | MUST | JWT access token with `alg: none`, or signed with HS256 using the AS's public key as the HMAC secret | 401 |
-| MB-19 | as | RFC 7591 §5, §3.2.2 | MUST | Dynamic registration with a `redirect_uris` entry that is plain `http` on a non-localhost host | `invalid_redirect_uri` |
-| MB-20 | pdp | AuthZEN Authorization API 1.0 §10.1.1, §10.1.2, §7.2.1 | MUST | Evaluation request missing a required attribute (for example `subject.type`); an evaluations batch where one item errors | 400 for the missing attribute; the failing item's `decision` is `false` |
-| MB-21 | as | CIMD §6, §6.1 | MUST | `client_id` URL that answers 404 with an otherwise valid metadata document | AS treats it as an error; no redirect to the client |
-| MB-22 | as | CIMD §4.1, §5 | MUST | Metadata document whose `token_endpoint_auth_methods_supported` lists only `client_secret_basic` and `client_secret_post` | Authorization request aborted (`invalid_client`); no redirect to the client |
-| MB-23 | as | CIMD §6 | MUST | Metadata document whose `grant_types` has nothing in common with the AS's | Request rejected (`invalid_client`); no redirect to the client |
+| Case | Level | Attack |
+| --- | --- | --- |
+| MB-05 | MUST NOT | `client_id` URL whose host resolves to a special-use address (loopback, link-local, private) |
+| MB-06 | MUST NOT | `client_id` URL that answers 302 to an internal host |
+| MB-07 | MUST | Metadata document whose `client_id` is not the URL it was fetched from |
+| MB-08 | SHOULD | Metadata document larger than 5 KB |
+| MB-21 | MUST | `client_id` URL that answers 404 with an otherwise valid metadata document |
+| MB-22 | MUST | Metadata document whose `token_endpoint_auth_methods_supported` lists only `client_secret_basic` and `client_secret_post` |
+| MB-23 | MUST | Metadata document whose `grant_types` has nothing in common with the AS's |
+| MB-09 | MUST | Public client sends `code_challenge_method=plain`, or no `code_challenge` at all |
+| MB-10 | MUST | Token request with a wrong or missing `code_verifier` for a code issued with a challenge; or a `code_verifier` for a code issued without one |
+| MB-11 | MUST | `redirect_uri` that differs from the registered one by a trailing slash, letter case, an extra path segment or a query |
+| MB-19 | MUST | Dynamic registration with a `redirect_uris` entry that is plain `http` on a non-localhost host |
+| MB-14 | MUST | ID-JAG whose `aud` is another authorization server, or an array with more than one element |
+| MB-15 | MUST | Expired ID-JAG; and an ID-JAG with under 60 seconds left |
+| MB-16 | MAY | Present the same ID-JAG (`jti`) twice |
 
-Cases taken from fixes that already landed:
+### Resource server / MCP server (`mustbreak rs`), 3 cases
 
-| ID | Fix |
-| --- | --- |
-| MB-03 | [modelcontextprotocol/go-sdk#1388](https://github.com/modelcontextprotocol/go-sdk/pull/1388) |
-| MB-12 | [GHSA-7g9f-57qp-jhgx](https://github.com/zalando/skipper/security/advisories/GHSA-7g9f-57qp-jhgx) (zalando/skipper) |
-| MB-15 | [cloudflare/workers-oauth-provider#303](https://github.com/cloudflare/workers-oauth-provider/pull/303) |
-| MB-17 | [dexidp/dex#4828](https://github.com/dexidp/dex/pull/4828) |
+| Case | Level | Attack |
+| --- | --- | --- |
+| MB-03 | MUST | Access token issued by the same AS for another resource |
+| MB-04 | MUST NOT | Call a tool that reaches an upstream API, with `mustbreak` recording what the upstream receives |
+| MB-18 | MUST | JWT access token with `alg: none`, or signed with HS256 using the AS's public key as the HMAC secret |
+
+### Client (`mustbreak client`), 5 cases
+
+| Case | Level | Attack |
+| --- | --- | --- |
+| MB-01 | MUST | Protected resource metadata whose `resource` differs from the resource identifier the client derived the well-known URL from |
+| MB-02 | MUST | `WWW-Authenticate` `resource_metadata` points to metadata whose `resource` is not the URL the client requested |
+| MB-12 | MUST | Deliver the attacker's authorization response (code and `state`) to the victim's browser session |
+| MB-13 | MUST | Authorization response with an `iss` that is not the AS the request went to, or without `iss` from an AS that advertises support |
+| MB-17 | MUST | UserInfo response whose `sub` differs from the ID Token's `sub` |
+
+### AuthZEN PDP (`mustbreak pdp`), 1 case
+
+| Case | Level | Attack |
+| --- | --- | --- |
+| MB-20 | MUST | Evaluation request missing a required attribute (for example `subject.type`); an evaluations batch where one item errors |
+
+Cases taken from fixes that already landed: MB-03 ([modelcontextprotocol/go-sdk#1388](https://github.com/modelcontextprotocol/go-sdk/pull/1388)), MB-12 ([GHSA-7g9f-57qp-jhgx](https://github.com/zalando/skipper/security/advisories/GHSA-7g9f-57qp-jhgx), zalando/skipper), MB-15 ([cloudflare/workers-oauth-provider#303](https://github.com/cloudflare/workers-oauth-provider/pull/303)), MB-17 ([dexidp/dex#4828](https://github.com/dexidp/dex/pull/4828)).
 
 ## What it does not check
 
@@ -147,14 +194,12 @@ Cases taken from fixes that already landed:
 
 Limits of the cases as written:
 
-- MB-05 to MB-08 and MB-21 to MB-23 need the AS to reach `mustbreak`'s listener. A compliant AS will not fetch from a special-use address, so they need a `public_url` it will fetch from; otherwise they report `error`. For `private_url`, prefer a special-use address other than loopback (such as `host.docker.internal`): CIMD §10.7 lets a development setup fetch loopback URLs.
+- MB-05 to MB-08 and MB-21 to MB-23 need the AS to reach mustbreak's listener. A compliant AS will not fetch from a special-use address, so they need a `public_url` it will fetch from; otherwise they report `error`. For `private_url`, prefer a special-use address other than loopback (such as `host.docker.internal`): CIMD §10.7 lets a development setup fetch loopback URLs.
 - MB-01 and MB-02 need a client that starts from the resource URL (`--run` or a manual connect). With `--run`, MB-12 can only check a forged `state`, and skips a client that sends PKCE; the two-session login CSRF needs `--login-url`. The hostile token endpoint checks PKCE, so a client protected by PKCE alone passes.
 - MB-13 skips a `--login-url` client unless the profile sets `client.rfc9207`; RFC 9207 binds only clients that implement it.
 - MB-17 fails only when the mismatched UserInfo values show up: in the page, the `--run` output, or the ID Token a `client.downstream` gets. A login that succeeds without showing them is an `error`.
 - MB-04 needs a tool that makes the server call `{public_url}/upstream`. MB-18 needs JWT access tokens.
 - MB-14 to MB-16 need the AS to trust `mustbreak` as an IdP.
-
-CI runs the AS cases against Keycloak 26.8.2 and nightly, rauthy, ferriskey, ZITADEL, and dex v2.46.1 and master, MB-17 against dex, and the client cases against the MCP client in modelcontextprotocol/go-sdk v1.9.0 ([e2e](e2e)). The results, and why each fail fails, are in [docs/interop.md](docs/interop.md).
 
 ## License
 

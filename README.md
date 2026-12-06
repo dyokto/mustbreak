@@ -92,9 +92,9 @@ pdp: { url: https://pdp.example, subject: { type: user, id: alice }, resource: {
 ### GitHub Action
 
 ```yaml
-- uses: dyokto/mustbreak@v0.1.2
+- uses: dyokto/mustbreak@v0.1.3
   with:
-    version: v0.1.2
+    version: v0.1.3
     args: as --profile .github/mustbreak.yaml --fail-on must
 ```
 

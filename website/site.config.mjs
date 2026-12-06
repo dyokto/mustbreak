@@ -11,7 +11,7 @@ export default {
     'Conformance suites check that an implementation does what the spec describes. mustbreak checks what happens when someone sends what the spec forbids: a Client ID Metadata Document URL on a private address, an ID-JAG addressed to another authorization server, a token minted for a different resource. Each case cites the section and level it tests and reports pass, fail, skip or error.',
   facts: ['Go', 'one static binary', 'GitHub Action', 'Apache-2.0'],
   status: {
-    label: 'v0.1.2.',
+    label: 'v0.1.3.',
     text: 'Only the latest release receives fixes. Run it against your own deployment or a local build, not services you do not own.',
   },
   failClosed:

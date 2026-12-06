@@ -49,9 +49,9 @@ sudo dnf install ./mustbreak_*_linux_amd64.rpm
 The action downloads the release archive for the runner, checks it against the release's `checksums.txt`, and runs `mustbreak` with `args`. It runs on Linux and macOS runners.
 
 ```yaml
-- uses: dyokto/mustbreak@v0.1.2
+- uses: dyokto/mustbreak@v0.1.3
   with:
-    version: v0.1.2
+    version: v0.1.3
     args: as --profile .github/mustbreak.yaml --fail-on must
 ```
 

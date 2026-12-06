@@ -33,6 +33,9 @@ type TokenAS struct {
 	FixedAud string
 	// NoJWTBearer leaves jwt-bearer out of the metadata.
 	NoJWTBearer bool
+	// Public, when set, is the issuer and the base of every URL the AS
+	// names, for when it is served on another address (e2e/tokenas).
+	Public string
 
 	IDJAG IDJAGConfig
 
@@ -50,8 +53,13 @@ func NewTokenAS() *TokenAS {
 	return a
 }
 
-func (a *TokenAS) URL() string { return a.Server.URL }
-func (a *TokenAS) Close()      { a.Server.Close() }
+func (a *TokenAS) URL() string {
+	if a.Public != "" {
+		return a.Public
+	}
+	return a.Server.URL
+}
+func (a *TokenAS) Close() { a.Server.Close() }
 
 func (a *TokenAS) metadata(w http.ResponseWriter, _ *http.Request) {
 	grants := []string{"client_credentials"}

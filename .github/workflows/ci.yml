@@ -151,6 +151,79 @@ jobs:
       - name: Run against the go-sdk MCP client
         run: e2e/gosdk.sh
 
+  e2e-oauth2-proxy:
+    name: e2e (oauth2-proxy client)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Build
+        run: go build -o mustbreak .
+
+      - name: Run against oauth2-proxy
+        run: e2e/oauth2-proxy.sh
+
+  e2e-fastmcp:
+    name: e2e (FastMCP resource server)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Build
+        run: go build -o mustbreak .
+
+      - name: Run against FastMCP
+        run: e2e/fastmcp.sh
+
+  e2e-pdp:
+    name: e2e (${{ matrix.name }})
+    # AuthZEN PDPs, pinned by digest.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: opa-authzen-plugin 0.13.0
+            target: opa
+            var: OPA_IMAGE
+            image: ghcr.io/dyokto/opa-authzen-plugin:0.13.0@sha256:b84f750edd95ef689422bdac939b024d2925d1f28b057d6d93dbc7d9d4bfca98
+            expect: e2e/expect/opa-authzen-plugin-0.13.0.txt
+          - name: OpenFGA v1.23.0
+            target: openfga
+            var: OPENFGA_IMAGE
+            image: openfga/openfga:v1.23.0@sha256:2a1b4ef95f2f27e6d420f11cf14390b4f537e699de8d18b6a07d8b355e11cf02
+            expect: e2e/expect/openfga-v1.23.0.txt
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Build
+        run: go build -o mustbreak .
+
+      - name: Run against ${{ matrix.name }}
+        env:
+          IMAGE: ${{ matrix.image }}
+          VAR: ${{ matrix.var }}
+          TARGET: ${{ matrix.target }}
+          EXPECT: ${{ matrix.expect }}
+        run: env "$VAR=$IMAGE" e2e/authzen.sh "$TARGET"
+
   action:
     name: GitHub Action
     runs-on: ubuntu-latest

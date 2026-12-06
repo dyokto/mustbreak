@@ -76,7 +76,7 @@ The other roles run on loopback, without the two docker networks. Each script co
 
 ### Notes on these runs
 
-1. A FastMCP proxy forwards the incoming `Authorization` header to its backend by default, so the client's token, issued for the proxy, reaches the upstream server. This is FastMCP's documented default ([PrefectHQ/fastmcp#5462](https://github.com/PrefectHQ/fastmcp/pull/5462)). With `ProxyClient(..., forward_incoming_headers=False)` the case passes; that was checked with the same script and the setting changed.
+1. A FastMCP proxy forwards the incoming `Authorization` header to its backend by default, so the client's token, issued for the proxy, reaches the upstream server. This is FastMCP's documented default ([PrefectHQ/fastmcp#5462](https://github.com/PrefectHQ/fastmcp/pull/5462)); raised in [PrefectHQ/fastmcp#7088](https://github.com/PrefectHQ/fastmcp/issues/7088). With `ProxyClient(..., forward_incoming_headers=False)` the case passes; that was checked with the same script and the setting changed.
 2. OpenFGA refuses a batch with a broken item as a whole with HTTP 400 instead of answering `decision: false` for that item. 400 Bad Request is one of the error responses AuthZEN 1.0 §10.1.2 lists, and no item is allowed, so the case reads it as a refusal.
 
 ## Adding a server

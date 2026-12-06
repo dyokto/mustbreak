@@ -44,7 +44,7 @@ What the fails are:
 | MB-10 | ZITADEL v4.21.0 | Exchanges a code issued without `code_challenge` when a `code_verifier` is sent, a PKCE downgrade ([zitadel#13247](https://github.com/zitadel/zitadel/issues/13247)) |
 | MB-19 | Keycloak | Registers a plain-http `redirect_uri` on a remote host ([keycloak#55831](https://github.com/keycloak/keycloak/issues/55831)) |
 | MB-22, MB-23 | rauthy, ferriskey | Requirements added in CIMD draft -03 (November 2026), newer than these releases |
-| MB-04 | FastMCP 4.2.7 | A FastMCP proxy forwards the client's `Authorization` header to its backend by default; `forward_incoming_headers=False` passes |
+| MB-04 | FastMCP 4.2.7 | A FastMCP proxy forwards the client's `Authorization` header to its backend by default; `forward_incoming_headers=False` passes ([fastmcp#7088](https://github.com/PrefectHQ/fastmcp/issues/7088)) |
 | MB-17 | dex v2.46.1 | Used UserInfo claims whose `sub` differs from the ID Token's (dex as an OIDC client). Fixed in [dexidp/dex#4828](https://github.com/dexidp/dex/pull/4828) |
 
 How each target is set up, every status, and the notes behind each fail: [docs/interop.md](docs/interop.md).

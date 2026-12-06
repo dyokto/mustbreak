@@ -61,7 +61,7 @@ Check it is on your `PATH`. A release binary prints its version; a `go install` 
 
 ```console
 $ mustbreak --version
-mustbreak version 0.1.2
+mustbreak version 0.1.3
 ```
 
 ## Get the targets
@@ -88,7 +88,7 @@ bin/mustbreak-pdp --fail-open --listen 127.0.0.1:8181 &
 <!-- test: exit=2 -->
 ```console
 $ mustbreak pdp --url http://127.0.0.1:8181 --fail-on must
-mustbreak 0.1.2: pdp http://127.0.0.1:8181
+mustbreak 0.1.3: pdp http://127.0.0.1:8181
 
 FAIL   MB-20  MUST      Evaluation missing a required attribute; a batch where one item errors
               6 request(s) with a missing attribute were not refused as required
@@ -115,7 +115,7 @@ Start it again without `--fail-open`, on another port:
 ```console
 $ bin/mustbreak-pdp --listen 127.0.0.1:8182 &
 $ mustbreak pdp --url http://127.0.0.1:8182 --fail-on must -v
-mustbreak 0.1.2: pdp http://127.0.0.1:8182
+mustbreak 0.1.3: pdp http://127.0.0.1:8182
 
 PASS   MB-20  MUST      Evaluation missing a required attribute; a batch where one item errors
               every incomplete request got 400 and the broken batch item was denied
@@ -141,7 +141,7 @@ For client cases, mustbreak plays a hostile MCP server, authorization server and
 ```console
 $ go build -C e2e/gosdk-client -o ../../bin/gosdk-client .
 $ mustbreak client --run 'bin/gosdk-client {url}'
-mustbreak 0.1.2: client http://127.0.0.1:8443/mcp
+mustbreak 0.1.3: client http://127.0.0.1:8443/mcp
 
 PASS   MB-01  MUST      Protected resource metadata whose resource is not the URL the metadata was derived from
               the client fetched the metadata and did not use it
@@ -170,14 +170,14 @@ Each release has a `checksums.txt` signed keylessly with cosign, an SPDX SBOM pe
 <!-- test: skip -->
 ```console
 $ cosign verify-blob \
-    --bundle mustbreak-0.1.2-checksums.txt.sigstore.json \
+    --bundle mustbreak-0.1.3-checksums.txt.sigstore.json \
     --certificate-identity-regexp '^https://github.com/dyokto/mustbreak/\.github/workflows/release\.yml@refs/tags/v' \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-    mustbreak-0.1.2-checksums.txt
+    mustbreak-0.1.3-checksums.txt
 Verified OK
-$ sha256sum --ignore-missing -c mustbreak-0.1.2-checksums.txt
-mustbreak-0.1.2-linux-amd64.tar.gz: OK
-$ gh attestation verify mustbreak-0.1.2-linux-amd64.tar.gz -R dyokto/mustbreak
+$ sha256sum --ignore-missing -c mustbreak-0.1.3-checksums.txt
+mustbreak-0.1.3-linux-amd64.tar.gz: OK
+$ gh attestation verify mustbreak-0.1.3-linux-amd64.tar.gz -R dyokto/mustbreak
 ```
 
 ## Next

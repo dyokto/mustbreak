@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1228" height="870" viewBox="0 0 1228 870" font-family="ui-monospace, 'JetBrains Mono', 'SFMono-Regular', Menlo, Consolas, monospace" role="img" aria-labelledby="t d">
 <title id="t">mustbreak e2e results</title>
-<desc id="d">Keycloak 26.8.2: pass MB-06, MB-07, MB-08, MB-10, MB-11, MB-14, MB-15, MB-16, MB-21, MB-22; fail MB-05, MB-09, MB-19. Keycloak nightly: pass MB-05, MB-06, MB-07, MB-08, MB-10, MB-11, MB-14, MB-15, MB-16, MB-21; fail MB-09, MB-19. rauthy 0.38.0: pass MB-05, MB-06, MB-07, MB-08, MB-09, MB-11, MB-19, MB-21, MB-23; fail MB-10, MB-22. ferriskey 0.12.0: pass MB-05, MB-06, MB-07, MB-08, MB-09, MB-10, MB-11, MB-19, MB-21; fail MB-22, MB-23. ZITADEL v4.21.0: pass MB-11; fail MB-09, MB-10. dex v2.46.1: pass MB-10, MB-11; fail MB-09, MB-17. dex master: pass MB-10, MB-11, MB-17; fail MB-09. FastMCP 4.2.7: pass MB-03, MB-18; fail MB-04. FastMCP main: pass MB-03, MB-04, MB-18. go-sdk v1.9.0: pass MB-01, MB-02, MB-13. oauth2-proxy v7.15.6: pass MB-12. opa-authzen plugin 0.13.0: pass MB-20. OpenFGA v1.23.0: pass MB-20.</desc>
+<desc id="d">Keycloak 26.8.2: pass MB-06, MB-07, MB-08, MB-10, MB-11, MB-14, MB-15, MB-16, MB-21, MB-22; fail MB-05, MB-09, MB-19. Keycloak nightly: pass MB-05, MB-06, MB-07, MB-08, MB-10, MB-11, MB-14, MB-15, MB-16, MB-21; fail MB-09, MB-19. rauthy 0.38.2: pass MB-05, MB-06, MB-07, MB-08, MB-09, MB-10, MB-11, MB-19, MB-21, MB-23; fail MB-22. ferriskey 0.12.0: pass MB-05, MB-06, MB-07, MB-08, MB-09, MB-10, MB-11, MB-19, MB-21; fail MB-22, MB-23. ZITADEL v4.21.0: pass MB-11; fail MB-09, MB-10. dex v2.46.1: pass MB-10, MB-11; fail MB-09, MB-17. dex master: pass MB-10, MB-11, MB-17; fail MB-09. FastMCP 4.2.7: pass MB-03, MB-18; fail MB-04. FastMCP main: pass MB-03, MB-04, MB-18. go-sdk v1.9.0: pass MB-01, MB-02, MB-13. oauth2-proxy v7.15.6: pass MB-12. opa-authzen plugin 0.13.0: pass MB-20. OpenFGA v1.23.0: pass MB-20.</desc>
 <rect width="1228" height="870" rx="10" fill="#121214"/>
 <text x="539" y="36" font-size="11" font-weight="700" fill="#ECE7DF" text-anchor="middle">Authorization servers</text>
 <line x1="298" y1="42" x2="780" y2="42" stroke="#FF5B14" stroke-width="2"/>
@@ -15,7 +15,7 @@
 <text x="399" y="62" font-size="9.5" fill="#ECE7DF" text-anchor="middle">Keycloak</text>
 <text x="399" y="76" font-size="9.5" fill="#9A958C" text-anchor="middle">nightly</text>
 <text x="469" y="62" font-size="9.5" fill="#ECE7DF" text-anchor="middle">rauthy</text>
-<text x="469" y="76" font-size="9.5" fill="#9A958C" text-anchor="middle">0.38.0</text>
+<text x="469" y="76" font-size="9.5" fill="#9A958C" text-anchor="middle">0.38.2</text>
 <text x="539" y="62" font-size="9.5" fill="#ECE7DF" text-anchor="middle">ferriskey</text>
 <text x="539" y="76" font-size="9.5" fill="#9A958C" text-anchor="middle">0.12.0</text>
 <text x="609" y="62" font-size="9.5" fill="#ECE7DF" text-anchor="middle">ZITADEL</text>
@@ -87,7 +87,7 @@
 <text x="24" y="272" font-size="12" font-weight="700" fill="#ECE7DF">MB-10</text><text x="76" y="272" font-size="12" fill="#ECE7DF">Wrong code_verifier</text>
 <rect x="297" y="256" width="64" height="24" rx="4" fill="#5DBB7E"/><text x="329" y="272" font-size="11" font-weight="700" fill="#121214" text-anchor="middle">pass</text>
 <rect x="367" y="256" width="64" height="24" rx="4" fill="#5DBB7E"/><text x="399" y="272" font-size="11" font-weight="700" fill="#121214" text-anchor="middle">pass</text>
-<rect x="437" y="256" width="64" height="24" rx="4" fill="#FF5B14"/><text x="469" y="272" font-size="11" font-weight="700" fill="#121214" text-anchor="middle">FAIL</text>
+<rect x="437" y="256" width="64" height="24" rx="4" fill="#5DBB7E"/><text x="469" y="272" font-size="11" font-weight="700" fill="#121214" text-anchor="middle">pass</text>
 <rect x="507" y="256" width="64" height="24" rx="4" fill="#5DBB7E"/><text x="539" y="272" font-size="11" font-weight="700" fill="#121214" text-anchor="middle">pass</text>
 <rect x="577" y="256" width="64" height="24" rx="4" fill="#FF5B14"/><text x="609" y="272" font-size="11" font-weight="700" fill="#121214" text-anchor="middle">FAIL</text>
 <rect x="647" y="256" width="64" height="24" rx="4" fill="#5DBB7E"/><text x="679" y="272" font-size="11" font-weight="700" fill="#121214" text-anchor="middle">pass</text>

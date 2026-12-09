@@ -56,7 +56,7 @@ The other roles run on loopback, without the two docker networks. Each script co
 
 | Target | Role | Version | License | Script | Setup |
 | --- | --- | --- | --- | --- | --- |
-| [FastMCP](https://github.com/PrefectHQ/fastmcp) | rs | 4.2.7 (locked in [server.py.lock](../e2e/fastmcp/server.py.lock)) | Apache-2.0 | [fastmcp.sh](../e2e/fastmcp.sh) | Two servers behind FastMCP's `JWTVerifier` with the server's URL as `audience`: one with a tool (MB-03, MB-18), one a FastMCP proxy with default settings in front of mustbreak's listener (MB-04). Tokens come from [e2e/tokenas](../e2e/tokenas), a stand-in AS that puts the RFC 8707 `resource` in `aud` |
+| [FastMCP](https://github.com/PrefectHQ/fastmcp) | rs | 4.2.7 (locked in [server.py.lock](../e2e/fastmcp/server.py.lock)); main at 97b1fa8 | Apache-2.0 | [fastmcp.sh](../e2e/fastmcp.sh) | Two servers behind FastMCP's `JWTVerifier` with the server's URL as `audience`: one with a tool (MB-03, MB-18), one a FastMCP proxy with default settings in front of mustbreak's listener (MB-04). Tokens come from [e2e/tokenas](../e2e/tokenas), a stand-in AS that puts the RFC 8707 `resource` in `aud` |
 | [opa-authzen-plugin](https://github.com/dyokto/opa-authzen-plugin) | pdp | 0.13.0 | Apache-2.0 | [authzen.sh](../e2e/authzen.sh) | The policy in [e2e/authzen/opa/](../e2e/authzen/opa) |
 | [OpenFGA](https://github.com/openfga/openfga) | pdp | v1.23.0 | Apache-2.0 | [authzen.sh](../e2e/authzen.sh) | `--experimentals=authzen`; a store with one tuple, `user:mb-alice` `read` `document:mb-doc` |
 | [oauth2-proxy](https://github.com/oauth2-proxy/oauth2-proxy) | client | v7.15.6 | MIT | [oauth2-proxy.sh](../e2e/oauth2-proxy.sh) | OIDC provider pointed at mustbreak's hostile OP; mustbreak is the browser and starts each login at `/oauth2/start` |
@@ -68,6 +68,8 @@ The other roles run on loopback, without the two docker networks. Each script co
 | MB-02 `resource_metadata` pointing to another resource's metadata | MUST | go-sdk v1.9.0 | pass |
 | MB-03 Token for another resource | MUST | FastMCP 4.2.7 | pass |
 | MB-04 Client's token passed through upstream | MUST NOT | FastMCP 4.2.7 proxy | fail (1) |
+| MB-04 Client's token passed through upstream | MUST NOT | FastMCP main proxy | pass |
+| MB-03, MB-18 | MUST | FastMCP main | pass |
 | MB-12 Attacker's authorization response in the victim's session | MUST | oauth2-proxy v7.15.6 | pass |
 | MB-13 Wrong or missing `iss` | MUST | go-sdk v1.9.0 | pass |
 | MB-18 `alg: none` and HS256 keyed with the AS's public key | MUST | FastMCP 4.2.7 | pass |
@@ -76,7 +78,7 @@ The other roles run on loopback, without the two docker networks. Each script co
 
 ### Notes on these runs
 
-1. A FastMCP proxy forwards the incoming `Authorization` header to its backend by default, so the client's token, issued for the proxy, reaches the upstream server. This is FastMCP's documented default ([PrefectHQ/fastmcp#5462](https://github.com/PrefectHQ/fastmcp/pull/5462)); raised in [PrefectHQ/fastmcp#7088](https://github.com/PrefectHQ/fastmcp/issues/7088). With `ProxyClient(..., forward_incoming_headers=False)` the case passes; that was checked with the same script and the setting changed.
+1. A FastMCP proxy forwards the incoming `Authorization` header to its backend by default, so the client's token, issued for the proxy, reaches the upstream server. This is FastMCP's documented default ([PrefectHQ/fastmcp#5462](https://github.com/PrefectHQ/fastmcp/pull/5462)); raised in [PrefectHQ/fastmcp#7088](https://github.com/PrefectHQ/fastmcp/issues/7088) and fixed on main by [PrefectHQ/fastmcp#7156](https://github.com/PrefectHQ/fastmcp/pull/7156): a proxy whose own auth accepted the request no longer forwards `Authorization`. The main column runs that commit until a release has it. With `ProxyClient(..., forward_incoming_headers=False)` the case passes; that was checked with the same script and the setting changed.
 2. OpenFGA refuses a batch with a broken item as a whole with HTTP 400 instead of answering `decision: false` for that item. 400 Bad Request is one of the error responses AuthZEN 1.0 §10.1.2 lists, and no item is allowed, so the case reads it as a refusal.
 
 ## Adding a server

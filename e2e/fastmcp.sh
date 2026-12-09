@@ -3,6 +3,9 @@
 # e2e/fastmcp/server.py.lock) and compares each status with
 # e2e/expect/fastmcp-4.2.7.txt. Needs uv.
 #
+# FASTMCP_REF=<commit> runs a commit of PrefectHQ/fastmcp instead of the
+# locked release; set EXPECT to its expect file.
+#
 # Two FastMCP servers sit behind its own JWTVerifier, with e2e/tokenas as the
 # issuer (it puts the RFC 8707 resource in aud):
 #   verifier  MB-03 and MB-18: what JWTVerifier accepts
@@ -23,11 +26,18 @@ go build -o "$work/tokenas" ./e2e/tokenas
 "$work/tokenas" -listen "$as" >"$work/tokenas.log" 2>&1 &
 pids+=($!)
 
-uv sync --locked --quiet --script e2e/fastmcp/server.py
+if [ -n "${FASTMCP_REF:-}" ]; then
+  # Run as a plain file, so the script's own fastmcp pin does not apply.
+  run=(uv run --quiet --no-project --with "fastmcp @ git+https://github.com/PrefectHQ/fastmcp@$FASTMCP_REF" python e2e/fastmcp/server.py)
+else
+  uv sync --locked --quiet --script e2e/fastmcp/server.py
+  run=(uv run --locked --script e2e/fastmcp/server.py)
+fi
+"${run[@]}" --help >/dev/null # build once before the servers start
 serve() { # kind port [args...]
   local kind=$1 port=$2
   shift 2
-  uv run --locked --script e2e/fastmcp/server.py "$kind" --port "$port" --issuer "http://$as" "$@" \
+  "${run[@]}" "$kind" --port "$port" --issuer "http://$as" "$@" \
     >"$work/fastmcp-$kind.log" 2>&1 &
   pids+=($!)
 }

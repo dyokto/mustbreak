@@ -40,6 +40,7 @@ var columns = []column{
 	{"dex-v2.46.1.txt", "dex", "v2.46.1", "Authorization servers"},
 	{"dex-master.txt", "dex", "master", "Authorization servers"},
 	{"fastmcp-4.2.7.txt", "FastMCP", "4.2.7", "MCP servers"},
+	{"fastmcp-main.txt", "FastMCP", "main", "MCP servers"},
 	{"go-sdk.txt", "go-sdk", "v1.9.0", "Clients"},
 	{"oauth2-proxy-v7.15.6.txt", "oauth2-proxy", "v7.15.6", "Clients"},
 	{"opa-authzen-plugin-0.13.0.txt", "opa-authzen", "plugin 0.13.0", "AuthZEN PDPs"},

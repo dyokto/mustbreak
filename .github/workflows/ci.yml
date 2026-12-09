@@ -169,7 +169,18 @@ jobs:
         run: e2e/oauth2-proxy.sh
 
   e2e-fastmcp:
-    name: e2e (FastMCP resource server)
+    name: e2e (FastMCP ${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: 4.2.7
+            ref: ""
+            expect: e2e/expect/fastmcp-4.2.7.txt
+          # main with the MB-04 fix (PrefectHQ/fastmcp#7156), until a release has it.
+          - name: main
+            ref: 97b1fa893aa680f7d1c1089607d5136efce35b91
+            expect: e2e/expect/fastmcp-main.txt
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -184,7 +195,10 @@ jobs:
       - name: Build
         run: go build -o mustbreak .
 
-      - name: Run against FastMCP
+      - name: Run against FastMCP ${{ matrix.name }}
+        env:
+          FASTMCP_REF: ${{ matrix.ref }}
+          EXPECT: ${{ matrix.expect }}
         run: e2e/fastmcp.sh
 
   e2e-pdp:

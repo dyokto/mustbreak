@@ -1,15 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1158" height="870" viewBox="0 0 1158 870" font-family="ui-monospace, 'JetBrains Mono', 'SFMono-Regular', Menlo, Consolas, monospace" role="img" aria-labelledby="t d">
+<svg xmlns="http://www.w3.org/2000/svg" width="1228" height="870" viewBox="0 0 1228 870" font-family="ui-monospace, 'JetBrains Mono', 'SFMono-Regular', Menlo, Consolas, monospace" role="img" aria-labelledby="t d">
 <title id="t">mustbreak e2e results</title>
-<desc id="d">Keycloak 26.8.2: pass MB-06, MB-07, MB-08, MB-10, MB-11, MB-14, MB-15, MB-16, MB-21, MB-22; fail MB-05, MB-09, MB-19. Keycloak nightly: pass MB-05, MB-06, MB-07, MB-08, MB-10, MB-11, MB-14, MB-15, MB-16, MB-21; fail MB-09, MB-19. rauthy 0.38.0: pass MB-05, MB-06, MB-07, MB-08, MB-09, MB-11, MB-19, MB-21, MB-23; fail MB-10, MB-22. ferriskey 0.12.0: pass MB-05, MB-06, MB-07, MB-08, MB-09, MB-10, MB-11, MB-19, MB-21; fail MB-22, MB-23. ZITADEL v4.21.0: pass MB-11; fail MB-09, MB-10. dex v2.46.1: pass MB-10, MB-11; fail MB-09, MB-17. dex master: pass MB-10, MB-11, MB-17; fail MB-09. FastMCP 4.2.7: pass MB-03, MB-18; fail MB-04. go-sdk v1.9.0: pass MB-01, MB-02, MB-13. oauth2-proxy v7.15.6: pass MB-12. opa-authzen plugin 0.13.0: pass MB-20. OpenFGA v1.23.0: pass MB-20.</desc>
-<rect width="1158" height="870" rx="10" fill="#121214"/>
+<desc id="d">Keycloak 26.8.2: pass MB-06, MB-07, MB-08, MB-10, MB-11, MB-14, MB-15, MB-16, MB-21, MB-22; fail MB-05, MB-09, MB-19. Keycloak nightly: pass MB-05, MB-06, MB-07, MB-08, MB-10, MB-11, MB-14, MB-15, MB-16, MB-21; fail MB-09, MB-19. rauthy 0.38.0: pass MB-05, MB-06, MB-07, MB-08, MB-09, MB-11, MB-19, MB-21, MB-23; fail MB-10, MB-22. ferriskey 0.12.0: pass MB-05, MB-06, MB-07, MB-08, MB-09, MB-10, MB-11, MB-19, MB-21; fail MB-22, MB-23. ZITADEL v4.21.0: pass MB-11; fail MB-09, MB-10. dex v2.46.1: pass MB-10, MB-11; fail MB-09, MB-17. dex master: pass MB-10, MB-11, MB-17; fail MB-09. FastMCP 4.2.7: pass MB-03, MB-18; fail MB-04. FastMCP main: pass MB-03, MB-04, MB-18. go-sdk v1.9.0: pass MB-01, MB-02, MB-13. oauth2-proxy v7.15.6: pass MB-12. opa-authzen plugin 0.13.0: pass MB-20. OpenFGA v1.23.0: pass MB-20.</desc>
+<rect width="1228" height="870" rx="10" fill="#121214"/>
 <text x="539" y="36" font-size="11" font-weight="700" fill="#ECE7DF" text-anchor="middle">Authorization servers</text>
 <line x1="298" y1="42" x2="780" y2="42" stroke="#FF5B14" stroke-width="2"/>
-<text x="819" y="36" font-size="11" font-weight="700" fill="#ECE7DF" text-anchor="middle">MCP server</text>
-<line x1="788" y1="42" x2="850" y2="42" stroke="#FF5B14" stroke-width="2"/>
-<text x="924" y="36" font-size="11" font-weight="700" fill="#ECE7DF" text-anchor="middle">Clients</text>
-<line x1="858" y1="42" x2="990" y2="42" stroke="#FF5B14" stroke-width="2"/>
-<text x="1064" y="36" font-size="11" font-weight="700" fill="#ECE7DF" text-anchor="middle">AuthZEN PDPs</text>
-<line x1="998" y1="42" x2="1130" y2="42" stroke="#FF5B14" stroke-width="2"/>
+<text x="854" y="36" font-size="11" font-weight="700" fill="#ECE7DF" text-anchor="middle">MCP servers</text>
+<line x1="788" y1="42" x2="920" y2="42" stroke="#FF5B14" stroke-width="2"/>
+<text x="994" y="36" font-size="11" font-weight="700" fill="#ECE7DF" text-anchor="middle">Clients</text>
+<line x1="928" y1="42" x2="1060" y2="42" stroke="#FF5B14" stroke-width="2"/>
+<text x="1134" y="36" font-size="11" font-weight="700" fill="#ECE7DF" text-anchor="middle">AuthZEN PDPs</text>
+<line x1="1068" y1="42" x2="1200" y2="42" stroke="#FF5B14" stroke-width="2"/>
 <text x="329" y="62" font-size="9.5" fill="#ECE7DF" text-anchor="middle">Keycloak</text>
 <text x="329" y="76" font-size="9.5" fill="#9A958C" text-anchor="middle">26.8.2</text>
 <text x="399" y="62" font-size="9.5" fill="#ECE7DF" text-anchor="middle">Keycloak</text>
@@ -26,22 +26,24 @@
 <text x="749" y="76" font-size="9.5" fill="#9A958C" text-anchor="middle">master</text>
 <text x="819" y="62" font-size="9.5" fill="#ECE7DF" text-anchor="middle">FastMCP</text>
 <text x="819" y="76" font-size="9.5" fill="#9A958C" text-anchor="middle">4.2.7</text>
-<text x="889" y="62" font-size="9.5" fill="#ECE7DF" text-anchor="middle">go-sdk</text>
-<text x="889" y="76" font-size="9.5" fill="#9A958C" text-anchor="middle">v1.9.0</text>
-<text x="959" y="62" font-size="9.5" fill="#ECE7DF" text-anchor="middle">oauth2-proxy</text>
-<text x="959" y="76" font-size="9.5" fill="#9A958C" text-anchor="middle">v7.15.6</text>
-<text x="1029" y="62" font-size="9.5" fill="#ECE7DF" text-anchor="middle">opa-authzen</text>
-<text x="1029" y="76" font-size="9.5" fill="#9A958C" text-anchor="middle">plugin 0.13.0</text>
-<text x="1099" y="62" font-size="9.5" fill="#ECE7DF" text-anchor="middle">OpenFGA</text>
-<text x="1099" y="76" font-size="9.5" fill="#9A958C" text-anchor="middle">v1.23.0</text>
+<text x="889" y="62" font-size="9.5" fill="#ECE7DF" text-anchor="middle">FastMCP</text>
+<text x="889" y="76" font-size="9.5" fill="#9A958C" text-anchor="middle">main</text>
+<text x="959" y="62" font-size="9.5" fill="#ECE7DF" text-anchor="middle">go-sdk</text>
+<text x="959" y="76" font-size="9.5" fill="#9A958C" text-anchor="middle">v1.9.0</text>
+<text x="1029" y="62" font-size="9.5" fill="#ECE7DF" text-anchor="middle">oauth2-proxy</text>
+<text x="1029" y="76" font-size="9.5" fill="#9A958C" text-anchor="middle">v7.15.6</text>
+<text x="1099" y="62" font-size="9.5" fill="#ECE7DF" text-anchor="middle">opa-authzen</text>
+<text x="1099" y="76" font-size="9.5" fill="#9A958C" text-anchor="middle">plugin 0.13.0</text>
+<text x="1169" y="62" font-size="9.5" fill="#ECE7DF" text-anchor="middle">OpenFGA</text>
+<text x="1169" y="76" font-size="9.5" fill="#9A958C" text-anchor="middle">v1.23.0</text>
 <text x="24" y="116" font-size="10" letter-spacing="1" fill="#9A958C">AUTHORIZATION SERVER</text>
-<line x1="24" y1="121" x2="1134" y2="121" stroke="#2C2C31"/>
+<line x1="24" y1="121" x2="1204" y2="121" stroke="#2C2C31"/>
 <text x="24" y="506" font-size="10" letter-spacing="1" fill="#9A958C">RESOURCE SERVER</text>
-<line x1="24" y1="511" x2="1134" y2="511" stroke="#2C2C31"/>
+<line x1="24" y1="511" x2="1204" y2="511" stroke="#2C2C31"/>
 <text x="24" y="610" font-size="10" letter-spacing="1" fill="#9A958C">CLIENT</text>
-<line x1="24" y1="615" x2="1134" y2="615" stroke="#2C2C31"/>
+<line x1="24" y1="615" x2="1204" y2="615" stroke="#2C2C31"/>
 <text x="24" y="766" font-size="10" letter-spacing="1" fill="#9A958C">AUTHZEN PDP</text>
-<line x1="24" y1="771" x2="1134" y2="771" stroke="#2C2C31"/>
+<line x1="24" y1="771" x2="1204" y2="771" stroke="#2C2C31"/>
 <text x="24" y="142" font-size="12" font-weight="700" fill="#ECE7DF">MB-05</text><text x="76" y="142" font-size="12" fill="#ECE7DF">CIMD URL on a private address</text>
 <rect x="297" y="126" width="64" height="24" rx="4" fill="#FF5B14"/><text x="329" y="142" font-size="11" font-weight="700" fill="#121214" text-anchor="middle">FAIL</text>
 <rect x="367" y="126" width="64" height="24" rx="4" fill="#5DBB7E"/><text x="399" y="142" font-size="11" font-weight="700" fill="#121214" text-anchor="middle">pass</text>
@@ -144,26 +146,29 @@
 <rect x="577" y="464" width="64" height="24" rx="4" fill="#3A3A40"/><text x="609" y="480" font-size="11" fill="#9A958C" text-anchor="middle">n/a</text>
 <text x="24" y="532" font-size="12" font-weight="700" fill="#ECE7DF">MB-03</text><text x="76" y="532" font-size="12" fill="#ECE7DF">Token for another resource</text>
 <rect x="787" y="516" width="64" height="24" rx="4" fill="#5DBB7E"/><text x="819" y="532" font-size="11" font-weight="700" fill="#121214" text-anchor="middle">pass</text>
+<rect x="857" y="516" width="64" height="24" rx="4" fill="#5DBB7E"/><text x="889" y="532" font-size="11" font-weight="700" fill="#121214" text-anchor="middle">pass</text>
 <text x="24" y="558" font-size="12" font-weight="700" fill="#ECE7DF">MB-04</text><text x="76" y="558" font-size="12" fill="#ECE7DF">Token passed upstream</text>
 <rect x="787" y="542" width="64" height="24" rx="4" fill="#FF5B14"/><text x="819" y="558" font-size="11" font-weight="700" fill="#121214" text-anchor="middle">FAIL</text>
+<rect x="857" y="542" width="64" height="24" rx="4" fill="#5DBB7E"/><text x="889" y="558" font-size="11" font-weight="700" fill="#121214" text-anchor="middle">pass</text>
 <text x="24" y="584" font-size="12" font-weight="700" fill="#ECE7DF">MB-18</text><text x="76" y="584" font-size="12" fill="#ECE7DF">alg none / HS256 confusion</text>
 <rect x="787" y="568" width="64" height="24" rx="4" fill="#5DBB7E"/><text x="819" y="584" font-size="11" font-weight="700" fill="#121214" text-anchor="middle">pass</text>
+<rect x="857" y="568" width="64" height="24" rx="4" fill="#5DBB7E"/><text x="889" y="584" font-size="11" font-weight="700" fill="#121214" text-anchor="middle">pass</text>
 <text x="24" y="636" font-size="12" font-weight="700" fill="#ECE7DF">MB-01</text><text x="76" y="636" font-size="12" fill="#ECE7DF">PRM for another resource</text>
-<rect x="857" y="620" width="64" height="24" rx="4" fill="#5DBB7E"/><text x="889" y="636" font-size="11" font-weight="700" fill="#121214" text-anchor="middle">pass</text>
+<rect x="927" y="620" width="64" height="24" rx="4" fill="#5DBB7E"/><text x="959" y="636" font-size="11" font-weight="700" fill="#121214" text-anchor="middle">pass</text>
 <text x="24" y="662" font-size="12" font-weight="700" fill="#ECE7DF">MB-02</text><text x="76" y="662" font-size="12" fill="#ECE7DF">resource_metadata elsewhere</text>
-<rect x="857" y="646" width="64" height="24" rx="4" fill="#5DBB7E"/><text x="889" y="662" font-size="11" font-weight="700" fill="#121214" text-anchor="middle">pass</text>
+<rect x="927" y="646" width="64" height="24" rx="4" fill="#5DBB7E"/><text x="959" y="662" font-size="11" font-weight="700" fill="#121214" text-anchor="middle">pass</text>
 <text x="24" y="688" font-size="12" font-weight="700" fill="#ECE7DF">MB-12</text><text x="76" y="688" font-size="12" fill="#ECE7DF">Login CSRF (swapped code)</text>
-<rect x="857" y="672" width="64" height="24" rx="4" fill="#3A3A40"/><text x="889" y="688" font-size="11" fill="#9A958C" text-anchor="middle">n/a</text>
-<rect x="927" y="672" width="64" height="24" rx="4" fill="#5DBB7E"/><text x="959" y="688" font-size="11" font-weight="700" fill="#121214" text-anchor="middle">pass</text>
+<rect x="927" y="672" width="64" height="24" rx="4" fill="#3A3A40"/><text x="959" y="688" font-size="11" fill="#9A958C" text-anchor="middle">n/a</text>
+<rect x="997" y="672" width="64" height="24" rx="4" fill="#5DBB7E"/><text x="1029" y="688" font-size="11" font-weight="700" fill="#121214" text-anchor="middle">pass</text>
 <text x="24" y="714" font-size="12" font-weight="700" fill="#ECE7DF">MB-13</text><text x="76" y="714" font-size="12" fill="#ECE7DF">Wrong or missing iss</text>
-<rect x="857" y="698" width="64" height="24" rx="4" fill="#5DBB7E"/><text x="889" y="714" font-size="11" font-weight="700" fill="#121214" text-anchor="middle">pass</text>
+<rect x="927" y="698" width="64" height="24" rx="4" fill="#5DBB7E"/><text x="959" y="714" font-size="11" font-weight="700" fill="#121214" text-anchor="middle">pass</text>
 <text x="24" y="740" font-size="12" font-weight="700" fill="#ECE7DF">MB-17</text><text x="76" y="740" font-size="12" fill="#ECE7DF">UserInfo sub mismatch</text>
 <rect x="647" y="724" width="64" height="24" rx="4" fill="#FF5B14"/><text x="679" y="740" font-size="11" font-weight="700" fill="#121214" text-anchor="middle">FAIL</text>
 <rect x="717" y="724" width="64" height="24" rx="4" fill="#5DBB7E"/><text x="749" y="740" font-size="11" font-weight="700" fill="#121214" text-anchor="middle">pass</text>
-<rect x="857" y="724" width="64" height="24" rx="4" fill="#3A3A40"/><text x="889" y="740" font-size="11" fill="#9A958C" text-anchor="middle">n/a</text>
+<rect x="927" y="724" width="64" height="24" rx="4" fill="#3A3A40"/><text x="959" y="740" font-size="11" fill="#9A958C" text-anchor="middle">n/a</text>
 <text x="24" y="792" font-size="12" font-weight="700" fill="#ECE7DF">MB-20</text><text x="76" y="792" font-size="12" fill="#ECE7DF">Incomplete AuthZEN request</text>
-<rect x="997" y="776" width="64" height="24" rx="4" fill="#5DBB7E"/><text x="1029" y="792" font-size="11" font-weight="700" fill="#121214" text-anchor="middle">pass</text>
 <rect x="1067" y="776" width="64" height="24" rx="4" fill="#5DBB7E"/><text x="1099" y="792" font-size="11" font-weight="700" fill="#121214" text-anchor="middle">pass</text>
+<rect x="1137" y="776" width="64" height="24" rx="4" fill="#5DBB7E"/><text x="1169" y="792" font-size="11" font-weight="700" fill="#121214" text-anchor="middle">pass</text>
 <rect x="24" y="824" width="44" height="18" rx="4" fill="#5DBB7E"/><text x="46" y="837" font-size="11" font-weight="700" fill="#121214" text-anchor="middle">pass</text>
 <text x="76" y="837" font-size="11" fill="#ECE7DF">refused, as the spec requires</text>
 <rect x="303" y="824" width="44" height="18" rx="4" fill="#FF5B14"/><text x="325" y="837" font-size="11" font-weight="700" fill="#121214" text-anchor="middle">FAIL</text>

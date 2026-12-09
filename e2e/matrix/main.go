@@ -34,7 +34,7 @@ type column struct {
 var columns = []column{
 	{"keycloak-26.8.2.txt", "Keycloak", "26.8.2", "Authorization servers"},
 	{"keycloak-nightly.txt", "Keycloak", "nightly", "Authorization servers"},
-	{"rauthy-0.38.0.txt", "rauthy", "0.38.0", "Authorization servers"},
+	{"rauthy-0.38.2.txt", "rauthy", "0.38.2", "Authorization servers"},
 	{"ferriskey-0.12.0.txt", "ferriskey", "0.12.0", "Authorization servers"},
 	{"zitadel-v4.21.0.txt", "ZITADEL", "v4.21.0", "Authorization servers"},
 	{"dex-v2.46.1.txt", "dex", "v2.46.1", "Authorization servers"},

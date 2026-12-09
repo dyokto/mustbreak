@@ -3,7 +3,7 @@
 # with the expected file. Ephemeral clients (rauthy's CIMD) and dynamic client
 # registration are on; e2e/login logs in through rauthy's JSON login.
 #
-#   RAUTHY_IMAGE=ghcr.io/sebadob/rauthy:0.38.0 EXPECT=e2e/expect/rauthy-0.38.0.txt e2e/rauthy.sh
+#   RAUTHY_IMAGE=ghcr.io/sebadob/rauthy:0.38.2 EXPECT=e2e/expect/rauthy-0.38.2.txt e2e/rauthy.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # shellcheck source=e2e/lib.sh

@@ -29,3 +29,8 @@ updates:
     commit-message:
       prefix: ci
       include: scope
+    ignore:
+      # vhs-action v3 only installs vhs v2, which drops ttyd and Chrome. The
+      # demo is pinned to vhs v0.12.1 (see .github/workflows/demo.yml).
+      - dependency-name: charmbracelet/vhs-action
+        update-types: ["version-update:semver-major"]

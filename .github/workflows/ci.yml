@@ -78,7 +78,7 @@ jobs:
             image: quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3
             expect: e2e/expect/keycloak-26.8.2.txt
           - name: nightly
-            image: quay.io/keycloak/keycloak:nightly@sha256:3e4d90f9efcef3ec230dce60d05ab0b57003492086164b5be3f11b04c124b0ff
+            image: quay.io/keycloak/keycloak:nightly@sha256:17b2fdbd936beb11efe9958794ac4a3b02dffafe760f5eb62d1ddafc8fb3b3ef
             expect: e2e/expect/keycloak-nightly.txt
     runs-on: ubuntu-latest
     steps:

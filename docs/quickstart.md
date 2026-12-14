@@ -182,6 +182,8 @@ $ gh attestation verify mustbreak-0.1.3-linux-amd64.tar.gz -R dyokto/mustbreak
 
 ## Next
 
-- [Overview](../README.md): every case with its spec section and level, the profile format, and what mustbreak does not check
+- [Overview](../README.md): the subcommands, and what mustbreak does not check
+- [Cases](cases.md): every case with its spec section, level and expected refusal
+- [Profile](profile.md): every key a profile can set
 - [Security policy](../SECURITY.md): what mustbreak sends and where
 - [Contributing](../CONTRIBUTING.md): how a case and its fixture test are written

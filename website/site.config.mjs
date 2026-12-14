@@ -16,7 +16,7 @@ export default {
   },
   failClosed:
     'No evidence is never a pass. If the target never answered, never fetched, or the honest control attempt failed, the case reports error, not pass.',
-  primaryDoc: { slug: 'overview', label: 'Cases' },
+  primaryDoc: { slug: 'cases', label: 'Cases' },
   verify:
     'Each release has a cosign-signed checksums.txt, an SPDX SBOM per archive and SLSA build provenance.',
   pages: [
@@ -24,6 +24,7 @@ export default {
     { src: 'README.md', slug: 'overview', title: 'Overview' },
     { src: 'docs/interop.md', slug: 'interop', title: 'Interop results' },
     { src: 'docs/cases.md', slug: 'cases', title: 'Cases' },
+    { src: 'docs/profile.md', slug: 'profile', title: 'Profile' },
     { src: 'SECURITY.md', slug: 'security', title: 'Security policy', group: 'Project' },
     { src: 'CONTRIBUTING.md', slug: 'contributing', title: 'Contributing', group: 'Project' },
   ],

@@ -17,6 +17,9 @@ Found with it so far: a PKCE downgrade in ZITADEL, FastMCP's auth proxy passing 
   <img alt="mustbreak list prints all 23 cases with their role and spec level. mustbreak as runs MB-09, MB-10 and MB-11 against a deliberately broken local authorization server: all three FAIL, with the requests that got through; against the fixed server all three PASS. mustbreak pdp then fails a local AuthZEN PDP that evaluates incomplete requests and passes one that answers them with 400." src="demo/demo-light.gif" width="800">
 </picture>
 
+> [!IMPORTANT]
+> mustbreak is before 1.0: flags, the profile format and the `--json` output may change between minor releases.
+
 ## Try it
 
 On loopback, against the AuthZEN PDP from the test fixtures, started so that it evaluates requests it must refuse:

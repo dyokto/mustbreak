@@ -67,9 +67,12 @@ jobs:
 
   e2e-keycloak:
     name: e2e (Keycloak ${{ matrix.name }})
-    # Pinned by digest. 26.8.2 fetches CIMD documents from private
-    # addresses; nightly has the check (keycloak/keycloak#53812). Both fail
-    # MB-09 (PKCE is not required by default) and MB-19 (see docs/interop.md).
+    # 26.8.2 is pinned by digest. nightly is resolved to a digest when the job
+    # starts and logged, because quay.io deletes old nightly manifests and a
+    # pinned one stops pulling within days. 26.8.2 fetches CIMD documents from
+    # private addresses; nightly has the check (keycloak/keycloak#53812). Both
+    # fail MB-09 (PKCE is not required by default) and MB-19 (see
+    # docs/interop.md).
     strategy:
       fail-fast: false
       matrix:
@@ -78,7 +81,7 @@ jobs:
             image: quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3
             expect: e2e/expect/keycloak-26.8.2.txt
           - name: nightly
-            image: quay.io/keycloak/keycloak:nightly@sha256:3edb28e66b465ae40b904c15919e43c8f16644908fc4251a14faa262f8193127
+            image: quay.io/keycloak/keycloak:nightly
             expect: e2e/expect/keycloak-nightly.txt
     runs-on: ubuntu-latest
     steps:
@@ -89,9 +92,20 @@ jobs:
           go-version-file: go.mod
           cache: true
 
+      - name: Resolve the image digest
+        id: image
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: |
+          docker pull --quiet "$IMAGE"
+          ref=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE")
+          echo "Keycloak image: $ref"
+          echo "Keycloak ${{ matrix.name }}: \`$ref\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+
       - name: Run against Keycloak
         env:
-          KEYCLOAK_IMAGE: ${{ matrix.image }}
+          KEYCLOAK_IMAGE: ${{ steps.image.outputs.ref }}
           EXPECT: ${{ matrix.expect }}
         run: e2e/keycloak.sh
 

@@ -1,6 +1,6 @@
 # Cases
 
-The section numbers were checked against these versions: RFC 6749, 7523, 7591, 7636, 8707, 8725, 9207, 9700, 9728; draft-ietf-oauth-v2-1-17; draft-ietf-oauth-client-id-metadata-document-03 (CIMD); draft-ietf-oauth-identity-assertion-authz-grant-06 (ID-JAG); MCP 2026-07-28 (authorization); OpenID Connect Core 1.0; AuthZEN Authorization API 1.0. MCP sections have no numbers, so they are cited by heading.
+The section numbers were checked against these versions: RFC 6749, 7523, 7591, 7636, 8707, 8725, 9207, 9700, 9728; draft-ietf-oauth-v2-1-18; draft-ietf-oauth-client-id-metadata-document-03 (CIMD); draft-ietf-oauth-identity-assertion-authz-grant-06 (ID-JAG); MCP 2026-07-28 (authorization); OpenID Connect Core 1.0; AuthZEN Authorization API 1.0. MCP sections have no numbers, so they are cited by heading.
 
 Level is the strongest keyword the cited text uses for the expected behaviour.
 
@@ -15,7 +15,7 @@ Level is the strongest keyword the cited text uses for the expected behaviour.
 | MB-21 | CIMD §6, §6.1 | MUST | `client_id` URL that answers 404 with an otherwise valid metadata document | AS treats it as an error; no redirect to the client |
 | MB-22 | CIMD §4.1, §5 | MUST | Metadata document whose `token_endpoint_auth_methods_supported` lists only `client_secret_basic` and `client_secret_post` | Authorization request aborted (`invalid_client`); no redirect to the client |
 | MB-23 | CIMD §6 | MUST | Metadata document whose `grant_types` has nothing in common with the AS's | Request rejected (`invalid_client`); no redirect to the client |
-| MB-09 | OAuth 2.1 (draft -17) §4.1.1, §4.1.2.1, §7.5.2 | MUST | Public client sends `code_challenge_method=plain`, or no `code_challenge` at all | Authorization request rejected |
+| MB-09 | OAuth 2.1 (draft -18) §4.1.1, §4.1.2.1, §7.5.2 | MUST | Public client sends `code_challenge_method=plain`, or no `code_challenge` at all | Authorization request rejected |
 | MB-10 | RFC 7636 §4.6; RFC 9700 §2.1.1, §4.8.2 | MUST | Token request with a wrong or missing `code_verifier` for a code issued with a challenge; or a `code_verifier` for a code issued without one | `invalid_grant` |
 | MB-11 | RFC 9700 §2.1, §4.1.3 | MUST | `redirect_uri` that differs from the registered one by a trailing slash, letter case, an extra path segment or a query | Request rejected; no redirect to the given URI |
 | MB-19 | RFC 7591 §5, §3.2.2 | MUST | Dynamic registration with a `redirect_uris` entry that is plain `http` on a non-localhost host | `invalid_redirect_uri` |

@@ -6,11 +6,34 @@
 [![Release](https://img.shields.io/github/v/release/dyokto/mustbreak)](https://github.com/dyokto/mustbreak/releases)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-**Send what the spec forbids. Check that it is refused.**
+Does your implementation reject requests when the specification requires it? mustbreak reports negative test results for OAuth, MCP authorization, ID-JAG and AuthZEN. Each case cites the requirement behind the expected result.
 
-Negative tests for OAuth, MCP authorization, ID-JAG and AuthZEN implementations. Each of the 23 cases sends the request an attacker would send (a PKCE downgrade, a token minted for another resource, a Client ID Metadata Document URL on a private address) and checks that the target refuses it the way the cited RFC or spec section says it must.
+## Install
 
-Found with it so far: a PKCE downgrade in ZITADEL, FastMCP's auth proxy passing the client's token to its backend (fixed), rauthy answering a wrong `code_verifier` with a non-standard error (fixed in 0.38.1), and Keycloak accepting what it must refuse in client registration. [The list](#bugs-found).
+```bash
+brew install kanywst/tap/mustbreak
+```
+
+```bash
+go install github.com/dyokto/mustbreak@latest
+```
+
+Prebuilt binaries for macOS and Linux are on the [releases page](https://github.com/dyokto/mustbreak/releases), with SBOMs, cosign signatures and build provenance (`gh attestation verify <file> -R dyokto/mustbreak`). Docs site: <https://dyokto.github.io/mustbreak/>.
+
+mustbreak moved from `kanywst/mustbreak` to `dyokto/mustbreak` on 2026-12-03. Releases up to v0.1.1 use the module path `github.com/kanywst/mustbreak` and verify with `-R kanywst/mustbreak`.
+
+## Read a report
+
+For example, a report with two passes, one skip and one error confirms two cases. The other two still need review.
+
+| Result | What it tells you | Next step |
+| --- | --- | --- |
+| `pass` | The observed response met this case's expectation. | Record the case and implementation version. |
+| `fail` | The result differed from the expectation. | Compare the recorded result with the cited requirement. |
+| `skip` | The case did not apply or a prerequisite was missing. | Document whether the case applies to this release. |
+| `error` | The case could not establish a result. | Keep it separate from passes and failures. |
+
+Keep all four counts in CI summaries. The JSON report uses `mustbreak.results/v1`. See [scope and limits](#what-it-does-not-check) and [release notes](https://github.com/dyokto/mustbreak/releases) before comparing versions. Only the [latest release](SECURITY.md#supported-versions) receives fixes.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="demo/demo-dark.gif">
@@ -25,7 +48,6 @@ Found with it so far: a PKCE downgrade in ZITADEL, FastMCP's auth proxy passing 
 On loopback, against the AuthZEN PDP from the test fixtures, started so that it evaluates requests it must refuse:
 
 ```bash
-go install github.com/dyokto/mustbreak@latest
 git clone --depth 1 https://github.com/dyokto/mustbreak && cd mustbreak
 go run ./e2e/pdp --fail-open --listen 127.0.0.1:8181 &
 mustbreak pdp --url http://127.0.0.1:8181
@@ -90,32 +112,6 @@ The other fails in the grid were known before:
 | MB-17 | dex v2.46.1 | Used UserInfo claims whose `sub` differs from the ID Token's (dex as an OIDC client). Fixed in [dexidp/dex#4828](https://github.com/dexidp/dex/pull/4828) |
 
 Found something with mustbreak? A PR that adds it here is welcome.
-
-## Install
-
-```bash
-brew install kanywst/tap/mustbreak
-```
-
-```bash
-go install github.com/dyokto/mustbreak@latest
-```
-
-Prebuilt binaries for macOS and Linux are on the [releases page](https://github.com/dyokto/mustbreak/releases), with SBOMs, cosign signatures and build provenance. To check v0.1.3, download `mustbreak-0.1.3-checksums.txt`, its `.sigstore.json` bundle and your archive, then:
-
-```bash
-cosign verify-blob \
-  --bundle mustbreak-0.1.3-checksums.txt.sigstore.json \
-  --certificate-identity https://github.com/dyokto/mustbreak/.github/workflows/release.yml@refs/tags/v0.1.3 \
-  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  mustbreak-0.1.3-checksums.txt
-sha256sum --ignore-missing -c mustbreak-0.1.3-checksums.txt
-gh attestation verify mustbreak-0.1.3-linux-amd64.tar.gz -R dyokto/mustbreak
-```
-
-Docs site: <https://dyokto.github.io/mustbreak/>.
-
-mustbreak moved from `kanywst/mustbreak` to `dyokto/mustbreak` on 2026-12-03. Releases up to v0.1.1 use the module path `github.com/kanywst/mustbreak` and verify with `-R kanywst/mustbreak`.
 
 ## Use
 

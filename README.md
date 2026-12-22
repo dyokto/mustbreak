@@ -146,9 +146,9 @@ A profile tells mustbreak how to drive the target: test clients, how to get a co
 ### GitHub Action
 
 ```yaml
-- uses: dyokto/mustbreak@v0.1.3
+- uses: dyokto/mustbreak@v0.1.4
   with:
-    version: v0.1.3
+    version: v0.1.4
     args: as --profile .github/mustbreak.yaml --fail-on must
 ```
 

@@ -10,7 +10,7 @@ Everything not listed below is the server's default. Cases that need a code log 
 
 | Server | Language | Version | License | Script | Non-default setup |
 | --- | --- | --- | --- | --- | --- |
-| [Keycloak](https://github.com/keycloak/keycloak) | Java | 26.8.2; nightly (digest in CI) | Apache-2.0 | [keycloak.sh](../e2e/keycloak.sh) | Experimental `cimd` and `identity-assertion-jwt` features on; CIMD client policy that allows http `client_id` URLs; an OIDC identity provider for ID-JAG whose JWKS is mustbreak's; registration with an initial access token |
+| [Keycloak](https://github.com/keycloak/keycloak) | Java | 26.8.2; nightly (digest in the CI job summary) | Apache-2.0 | [keycloak.sh](../e2e/keycloak.sh) | Experimental `cimd` and `identity-assertion-jwt` features on; CIMD client policy that allows http `client_id` URLs; an OIDC identity provider for ID-JAG whose JWKS is mustbreak's; registration with an initial access token |
 | [rauthy](https://github.com/sebadob/rauthy) | Rust | 0.38.2 | Apache-2.0 | [rauthy.sh](../e2e/rauthy.sh) | Ephemeral clients (its CIMD) and dynamic client registration on; documents fetched over http (`http_client.danger_unencrypted`) |
 | [ferriskey](https://github.com/ferriskey/ferriskey) | Rust | 0.12.0 | Apache-2.0 | [ferriskey.sh](../e2e/ferriskey.sh) | CIMD and dynamic client registration on in the master realm; clients require PKCE, as the admin API creates them |
 | [ZITADEL](https://github.com/zitadel/zitadel) | Go | v4.21.0 | AGPL-3.0 | [zitadel.sh](../e2e/zitadel.sh) | The built-in login (v1) instead of Login V2, without the prompt to set up a second factor |

@@ -6,15 +6,15 @@ import (
 	"testing"
 )
 
-// The profile in the README must parse; KnownFields catches a renamed key.
-func TestREADMEProfileParses(t *testing.T) {
-	b, err := os.ReadFile("../../README.md")
+// The profile in docs/profile.md must parse; KnownFields catches a renamed key.
+func TestDocProfileParses(t *testing.T) {
+	b, err := os.ReadFile("../../docs/profile.md")
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := regexp.MustCompile("(?s)### Profile.*?```yaml\n(.*?)```").FindSubmatch(b)
+	m := regexp.MustCompile("(?s)# Profile.*?```yaml\n(.*?)```").FindSubmatch(b)
 	if m == nil {
-		t.Fatal("no profile example in the README")
+		t.Fatal("no profile example in docs/profile.md")
 	}
 	p, err := Parse(m[1])
 	if err != nil {

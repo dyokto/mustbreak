@@ -11,7 +11,7 @@ var mb09 = check.Case{
 	ID:    "MB-09",
 	Role:  check.RoleAS,
 	Title: "Public client with code_challenge_method=plain or no code_challenge",
-	Spec:  "OAuth 2.1 (draft -17) §4.1.1, §4.1.2.1, §7.5.2",
+	Spec:  "OAuth 2.1 (draft -18) §4.1.1, §4.1.2.1, §7.5.2",
 	Level: check.MUST,
 	Run:   runMB09,
 }

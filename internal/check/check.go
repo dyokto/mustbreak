@@ -84,7 +84,7 @@ type Case struct {
 	ID    string
 	Role  Role
 	Title string // the attack, in a few words
-	Spec  string // spec and section, as in the README table
+	Spec  string // spec and section, as in the docs/cases.md table
 	Level Level
 	Run   func(ctx context.Context, t *Target) Result
 }

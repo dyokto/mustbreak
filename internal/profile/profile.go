@@ -42,6 +42,7 @@ type Profile struct {
 	// Resource server under test (rs).
 	Resource string `yaml:"resource"`
 	RS       RS     `yaml:"rs"`
+	WIMSE    *WIMSE `yaml:"wimse"`
 
 	// Client under test (client).
 	Client ClientUnderTest `yaml:"client"`
@@ -107,6 +108,7 @@ type RS struct {
 	// Request is "mcp" (an MCP initialize, the default) or "get".
 	Request  string    `yaml:"request"`
 	Upstream *Upstream `yaml:"upstream"`
+	Gateway  *Gateway  `yaml:"gateway"`
 	// Scope asked for with client_credentials.
 	Scope string `yaml:"scope"`
 }
@@ -121,6 +123,52 @@ type Tokens struct {
 type Upstream struct {
 	Tool      string         `yaml:"tool"`
 	Arguments map[string]any `yaml:"arguments"`
+}
+
+// Gateway configures MB-29 to MB-32: the resource is an MCP gateway that asks
+// an AuthZEN PDP (COAZ-MCP) before it forwards a call. mustbreak is the PDP at
+// {public_url}/coaz/pdp and both upstream MCP servers, at
+// {public_url}/coaz/a/mcp and {public_url}/coaz/b/mcp.
+type Gateway struct {
+	A GatewayServer `yaml:"a"`
+	B GatewayServer `yaml:"b"`
+}
+
+// GatewayServer is one upstream as the gateway presents it.
+type GatewayServer struct {
+	// ID is the identifier the gateway is configured with for this server.
+	// Defaults to the server's URL.
+	ID string `yaml:"id"`
+	// URL is where a client reaches this server. Defaults to the resource.
+	URL string `yaml:"url"`
+	// Prefix is what the gateway puts before this server's tool names.
+	Prefix string `yaml:"prefix"`
+}
+
+// WIMSE configures MB-24 to MB-28: a workload that authenticates callers with
+// a Workload Identity Token and a Workload Proof Token. mustbreak is the
+// identity server that issues the WIT and the workload that holds its key.
+type WIMSE struct {
+	// URL is requested with GET. Defaults to the resource.
+	URL string `yaml:"url"`
+	// Audience is the WPT aud, where it is not the URL without its query.
+	Audience string `yaml:"audience"`
+	// Workload is the Workload Identifier in the WIT. The target must trust
+	// the key below for its trust domain and let it call URL.
+	Workload string `yaml:"workload"`
+	// Issuer is the WIT iss. Defaults to the public URL.
+	Issuer string `yaml:"issuer"`
+	// Key is a PEM private key (RSA or EC P-256) the target already trusts.
+	// When empty, mustbreak generates one and serves it at {public_url}/jwks.
+	Key   string `yaml:"key"`
+	KeyID string `yaml:"key_id"`
+	// NextHop is a second workload that trusts the same key (MB-26).
+	NextHop *Hop `yaml:"next_hop"`
+}
+
+type Hop struct {
+	URL      string `yaml:"url"`
+	Audience string `yaml:"audience"`
 }
 
 type ClientUnderTest struct {

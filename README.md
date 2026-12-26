@@ -37,7 +37,7 @@ Keep all four counts in CI summaries. The JSON report uses `mustbreak.results/v1
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="demo/demo-dark.gif">
-  <img alt="mustbreak list prints all 23 cases with their role and spec level. mustbreak as runs MB-09, MB-10 and MB-11 against a deliberately broken local authorization server: all three FAIL, with the requests that got through; against the fixed server all three PASS. mustbreak pdp then fails a local AuthZEN PDP that evaluates incomplete requests and passes one that answers them with 400." src="demo/demo-light.gif" width="800">
+  <img alt="mustbreak list prints all 32 cases with their role and spec level. mustbreak as runs MB-09, MB-10 and MB-11 against a deliberately broken local authorization server: all three FAIL, with the requests that got through; against the fixed server all three PASS. mustbreak pdp then fails a local AuthZEN PDP that evaluates incomplete requests and passes one that answers them with 400." src="demo/demo-light.gif" width="800">
 </picture>
 
 > [!IMPORTANT]
@@ -63,6 +63,8 @@ Conformance suites check that an implementation does what the spec describes. mu
 | --- | --- | --- |
 | OAuth / OIDC authorization server | 14 | PKCE downgrades, inexact `redirect_uri`, hostile Client ID Metadata Documents (private addresses, redirects, 404, oversize, wrong `client_id`), ID-JAGs that are expired, replayed or for another AS, plain-http registration |
 | MCP server / resource server | 3 | A token for another resource, `alg: none` and HS256 key confusion, token passthrough to an upstream API |
+| Workload that takes WIMSE credentials | 5 | A WIT without proof of possession, a WPT made for another hop, a WIT that is expired, from another issuer or trust domain, or names a user |
+| MCP gateway with an AuthZEN PDP (COAZ-MCP) | 4, not asserted | Calls the PDP cannot tie to one MCP server, a server that claims to be another |
 | MCP client, OAuth web client | 5 | Metadata for another resource, a swapped authorization response (login CSRF), a wrong `iss`, a UserInfo `sub` that is not the ID Token's |
 | AuthZEN PDP | 1 | Requests missing a required attribute, a batch with a broken item |
 
@@ -121,6 +123,8 @@ Pick the subcommand by what you are testing:
 | --- | --- | --- |
 | An OAuth / OIDC authorization server | `mustbreak as --issuer https://as.example --profile as.yaml` | sends forbidden requests |
 | An MCP server or other resource server | `mustbreak rs --resource https://mcp.example/mcp --profile rs.yaml` | sends forbidden tokens |
+| A workload that takes WIMSE credentials | `mustbreak rs --profile wimse.yaml --case MB-24,MB-25,MB-26,MB-27,MB-28` | issues the WIT and is the calling workload |
+| An MCP gateway that asks an AuthZEN PDP | `mustbreak rs --profile gateway.yaml --case MB-29,MB-30,MB-31,MB-32` | is the client, the PDP and the servers behind it |
 | An MCP client | `mustbreak client --run 'my-client connect {url}'` | is the hostile MCP server and AS; runs your client once per attempt |
 | A web app that logs in with OAuth / OIDC | `mustbreak client --login-url 'https://app.example/login'` | is the hostile OP and the browser |
 | An AuthZEN PDP | `mustbreak pdp --url https://pdp.example` | sends incomplete requests |
@@ -154,12 +158,28 @@ A profile tells mustbreak how to drive the target: test clients, how to get a co
 
 ## Cases
 
-23 cases. Level is the strongest keyword the cited spec text uses. [docs/cases.md](docs/cases.md) has, for every case, the RFC or spec section it enforces, the refusal it expects, and the spec versions the sections were checked against.
+32 cases. Level is the strongest keyword the cited spec text uses. [docs/cases.md](docs/cases.md) has, for every case, the RFC or spec section it enforces, the refusal it expects, and the spec versions the sections were checked against.
 
 - [Authorization server](docs/cases.md#authorization-server-mustbreak-as) (`mustbreak as`), 14 cases: MB-05 to MB-11, MB-14 to MB-16, MB-19, MB-21 to MB-23
-- [Resource server / MCP server](docs/cases.md#resource-server--mcp-server-mustbreak-rs) (`mustbreak rs`), 3 cases: MB-03, MB-04, MB-18
+- [Resource server / MCP server](docs/cases.md#resource-server--mcp-server-mustbreak-rs) (`mustbreak rs`), 12 cases: MB-03, MB-04, MB-18, MB-24 to MB-32
 - [Client](docs/cases.md#client-mustbreak-client) (`mustbreak client`), 5 cases: MB-01, MB-02, MB-12, MB-13, MB-17
 - [AuthZEN PDP](docs/cases.md#authzen-pdp-mustbreak-pdp) (`mustbreak pdp`), 1 case: MB-20
+
+The WIMSE and COAZ-MCP cases follow drafts:
+
+| Case | Draft section |
+| --- | --- |
+| MB-24 WIT without proof of possession | draft-ietf-wimse-workload-creds-03 §5.1; draft-ietf-wimse-wpt-02 §2 |
+| MB-25 WPT for another hop or target URI | draft-ietf-wimse-wpt-02 §2, §3.1.7; draft-ietf-wimse-workload-creds-03 §5.2 |
+| MB-26 WPT replayed at the next hop | draft-ietf-wimse-wpt-02 §2, §3.1.7; draft-ietf-wimse-workload-creds-03 §5.2 |
+| MB-27 WIT expired, wrong issuer, wrong trust domain | draft-ietf-wimse-workload-creds-03 §3, §5.1.3, §9.3.1; draft-ietf-wimse-identifier-04 §7.3 |
+| MB-28 WIT that names a user | draft-ietf-wimse-workload-creds-03 §5.1.3; draft-ietf-wimse-identifier-04 §4.1, §7.1 |
+| MB-29 Decision request without the server (undecided) | COAZ-MCP "Default Mappings" |
+| MB-30 Server claims to be another (undecided) | COAZ-MCP "Untrusted Declared-Mapping Attributes"; COAZ Framework "Trust-Anchored Fields" |
+| MB-31 `aud` names only the gateway (undecided) | COAZ-MCP "Default Mappings", "Token Integrity" |
+| MB-32 Server supplies its own identity (undecided) | COAZ-MCP "Declared Mappings", "PEP Behavior"; COAZ Framework "Trust-Anchored Fields" |
+
+The undecided ones wait on [openid/authzen#830](https://github.com/openid/authzen/issues/830). They run, but report what would be a `pass` or `fail` as `skip`, and never trip `--fail-on`.
 
 Cases taken from fixes that already landed: MB-03 ([modelcontextprotocol/go-sdk#1388](https://github.com/modelcontextprotocol/go-sdk/pull/1388)), MB-12 ([GHSA-7g9f-57qp-jhgx](https://github.com/zalando/skipper/security/advisories/GHSA-7g9f-57qp-jhgx), zalando/skipper), MB-15 ([cloudflare/workers-oauth-provider#303](https://github.com/cloudflare/workers-oauth-provider/pull/303)), MB-17 ([dexidp/dex#4828](https://github.com/dexidp/dex/pull/4828)).
 

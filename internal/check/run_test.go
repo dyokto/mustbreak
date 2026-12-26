@@ -51,3 +51,24 @@ func TestTripped(t *testing.T) {
 		t.Fatalf("any: %d %d", f, u)
 	}
 }
+
+func TestRunDoesNotAssertUndecided(t *testing.T) {
+	var cases []Case
+	for _, s := range []Status{Pass, Fail, Error, Skip} {
+		cases = append(cases, Case{ID: string(s), Level: MUST, Undecided: "example/spec#1", Run: func(context.Context, *Target) Result {
+			return Result{Status: s, Detail: "seen", Evidence: []string{"line"}}
+		}})
+	}
+	outs := Run(context.Background(), cases, &Target{}, time.Second, nil)
+	for i, want := range []Status{Skip, Skip, Error, Skip} {
+		if outs[i].Result.Status != want {
+			t.Errorf("%s: got %s, want %s", cases[i].ID, outs[i].Result.Status, want)
+		}
+	}
+	if d := outs[1].Result.Detail; d != "not asserted (undecided: example/spec#1); would fail: seen" {
+		t.Errorf("detail %q", d)
+	}
+	if failed, unchecked := Tripped(outs, MAY); failed+unchecked != 0 {
+		t.Error("an undecided case tripped --fail-on")
+	}
+}

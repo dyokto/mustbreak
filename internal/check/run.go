@@ -22,6 +22,10 @@ func Run(ctx context.Context, cases []Case, t *Target, limit time.Duration, prog
 			o.Result.Status = Error
 			o.Result.Detail = "case returned no status"
 		}
+		if c.Undecided != "" && (o.Result.Status == Pass || o.Result.Status == Fail) {
+			o.Result.Detail = fmt.Sprintf("not asserted (undecided: %s); would %s: %s", c.Undecided, o.Result.Status, o.Result.Detail)
+			o.Result.Status = Skip
+		}
 		out = append(out, o)
 		if progress != nil {
 			progress(o)
@@ -57,10 +61,12 @@ func runOne(ctx context.Context, c Case, t *Target, limit time.Duration) (res Re
 }
 
 // Tripped reports whether outcomes trip --fail-on at level min: a fail, or
-// an error that leaves the case unchecked, at that level or stronger.
+// an error that leaves the case unchecked, at that level or stronger. An
+// undecided case trips nothing, not even when it is an error: it vouches for
+// nothing in the first place.
 func Tripped(outs []Outcome, min Level) (failed, unchecked int) {
 	for _, o := range outs {
-		if o.Case.Level.Rank() < min.Rank() {
+		if o.Case.Undecided != "" || o.Case.Level.Rank() < min.Rank() {
 			continue
 		}
 		switch o.Result.Status {

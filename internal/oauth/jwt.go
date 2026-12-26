@@ -35,6 +35,16 @@ func NewSigner() *Signer {
 	return &Signer{Key: k, KeyID: Random(8)}
 }
 
+// NewES256Signer makes a P-256 key, the algorithm every WIMSE implementation
+// has to support.
+func NewES256Signer() *Signer {
+	k, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		panic(err)
+	}
+	return &Signer{Key: k, KeyID: Random(8)}
+}
+
 // LoadSigner reads a PEM private key (PKCS#1, PKCS#8 or SEC 1).
 func LoadSigner(path, kid string) (*Signer, error) {
 	b, err := os.ReadFile(path)
@@ -298,6 +308,33 @@ func jwkPublic(k map[string]any) crypto.PublicKey {
 		return pub
 	}
 	return nil
+}
+
+// VerifyJWK checks an ES256 or RS256 token against a JWK; fixtures use it.
+func VerifyJWK(tok string, jwk map[string]any) (*JWT, error) {
+	switch pub := jwkPublic(jwk).(type) {
+	case *rsa.PublicKey:
+		return VerifyRS256(tok, pub)
+	case *ecdsa.PublicKey:
+		j, err := ParseUnverified(tok)
+		if err != nil {
+			return nil, err
+		}
+		if j.Header["alg"] != "ES256" || pub.Curve != elliptic.P256() {
+			return nil, fmt.Errorf("alg %v", j.Header["alg"])
+		}
+		dot := strings.LastIndex(tok, ".")
+		sig, err := base64.RawURLEncoding.DecodeString(tok[dot+1:])
+		if err != nil || len(sig) != 64 {
+			return nil, errors.New("not an ES256 signature")
+		}
+		sum := sha256.Sum256([]byte(tok[:dot]))
+		if !ecdsa.Verify(pub, sum[:], new(big.Int).SetBytes(sig[:32]), new(big.Int).SetBytes(sig[32:])) {
+			return nil, errors.New("signature does not verify")
+		}
+		return j, nil
+	}
+	return nil, errors.New("unsupported JWK")
 }
 
 // VerifyRS256 checks a token against an RSA key; fixtures use it.

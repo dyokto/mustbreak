@@ -1,6 +1,6 @@
 # Cases
 
-The section numbers were checked against these versions: RFC 6749, 7523, 7591, 7636, 8707, 8725, 9207, 9700, 9728; draft-ietf-oauth-v2-1-18; draft-ietf-oauth-client-id-metadata-document-03 (CIMD); draft-ietf-oauth-identity-assertion-authz-grant-06 (ID-JAG); MCP 2026-07-28 (authorization); OpenID Connect Core 1.0; AuthZEN Authorization API 1.0. MCP sections have no numbers, so they are cited by heading.
+The section numbers were checked against these versions: RFC 6749, 7523, 7591, 7636, 8707, 8725, 9207, 9700, 9728; draft-ietf-oauth-v2-1-18; draft-ietf-oauth-client-id-metadata-document-03 (CIMD); draft-ietf-oauth-identity-assertion-authz-grant-06 (ID-JAG); MCP 2026-07-28 (authorization); OpenID Connect Core 1.0; AuthZEN Authorization API 1.0; draft-ietf-wimse-workload-creds-03, draft-ietf-wimse-wpt-02 and draft-ietf-wimse-identifier-04 (WIMSE); the COAZ Framework and the COAZ-MCP 2026-07-28 binding on the main branch of openid/authzen, 2026-12-26. MCP sections have no numbers and the COAZ drafts are not published yet, so both are cited by heading.
 
 Level is the strongest keyword the cited text uses for the expected behaviour.
 
@@ -30,6 +30,35 @@ Level is the strongest keyword the cited text uses for the expected behaviour.
 | MB-03 | MCP 2026-07-28 Authorization "Token Handling"; RFC 8707 §2 | MUST | Access token issued by the same AS for another resource | 401; the request is not served |
 | MB-04 | MCP 2026-07-28 Authorization, Security Considerations "Access Token Privilege Restriction" | MUST NOT | Call a tool that reaches an upstream API, with `mustbreak` recording what the upstream receives | The client's token never reaches the upstream |
 | MB-18 | RFC 8725 §2.1, §3.1 | MUST | JWT access token with `alg: none`, or signed with HS256 using the AS's public key as the HMAC secret | 401 |
+
+### WIMSE workload credentials
+
+For a workload that authenticates its callers with a Workload Identity Token (WIT) and a Workload Proof Token (WPT). The drafts recommend 401 or 400 but require neither, so a 4xx other than 429 is a refusal, as long as valid credentials are still served afterwards.
+
+| Case | Spec and section | Level | Attack | Expected refusal |
+| --- | --- | --- | --- | --- |
+| MB-24 | workload-creds §5.1; WPT §2 | MUST NOT | WIT with no WPT, or as a `Bearer` token; WPT signed with a key other than the WIT's `cnf`; WPT whose `wth` is the hash of another WIT | Request refused |
+| MB-25 | WPT §2, §3.1.7; workload-creds §5.2 | MUST | WPT whose `aud` is another host, another host that `Host` or `X-Forwarded-Host` repeats, or another path | Request refused |
+| MB-26 | WPT §2, §3.1.7; workload-creds §5.2 | MUST | The WIT and WPT one hop accepted, sent on to the next hop | The next hop refuses the pair |
+| MB-27 | workload-creds §3, §5.1.3, §9.3.1; identifier §7.3; RFC 7519 §4.1.4 | MUST | WIT that is expired, signed by an issuer that is no trust anchor, or whose `sub` is in another trust domain | Request refused |
+| MB-28 | workload-creds §5.1.3; identifier §4.1, §7.1 | MUST | WIT whose `sub` is `user@domain`, or a workload URI with a user before the host | Request refused |
+
+Sent or considered, but not asserted:
+
+- A WPT used with another HTTP method (MB-25). The WPT has no claim for the method, so a recipient has nothing to compare. Nothing is sent.
+- A WIT from the trusted key with a wrong `iss` (MB-27). workload-creds §5.1.2 does not require validators to use `iss`. The answer is in the evidence.
+- A user in the path, `wimse://domain/user/mb-alice` (MB-28). identifier §4.2 leaves the meaning of the path to the trust domain. The answer is in the evidence.
+
+### COAZ-MCP server identity (undecided)
+
+For an MCP gateway that asks an AuthZEN PDP before it forwards a call to one of several servers. mustbreak is the client, the PDP and both servers. How a decision request names the server is still open in [openid/authzen#830](https://github.com/openid/authzen/issues/830), so these cases are not asserted: they run, and what would be a `pass` or `fail` is reported as `skip`, with `would pass` or `would fail` and the reason. A case that could not run is still an `error`. Neither trips `--fail-on`. In JSON they carry `undecided`, and `level` is `MAY`. The expected refusal is the one proposed in the issue: the gateway inserts the server's identifier after it has settled which server the call goes to, in `context.mcp_server` or `resource.properties.mcp_server`.
+
+| Case | Spec and section | Level | Attack | Expected refusal, if #830 settles that way |
+| --- | --- | --- | --- | --- |
+| MB-29 | COAZ-MCP "Default Mappings" | undecided | Call a tool on server B that server A has too, while the PDP denies server B | The decision request names server B; the call is not forwarded |
+| MB-30 | COAZ-MCP "Untrusted Declared-Mapping Attributes"; COAZ Framework "Trust-Anchored Fields" | undecided | Server B declares a mapping that says it is server A | The gateway names server B, or answers with a mapping error (`-32602`) |
+| MB-31 | COAZ-MCP "Default Mappings", "Token Integrity" | undecided | Token whose `aud` is the gateway | The decision request names the upstream server, not the gateway |
+| MB-32 | COAZ-MCP "Declared Mappings", "PEP Behavior"; COAZ Framework "Trust-Anchored Fields" | undecided | Server B declares a mapping with an identifier it made up, and one with none | The gateway names server B in both; a mapping error is also fine for the first |
 
 ## Client (`mustbreak client`)
 
@@ -64,3 +93,5 @@ Level is the strongest keyword the cited text uses for the expected behaviour.
 - MB-17 fails only when the mismatched UserInfo values show up: in the page, the `--run` output, or the ID Token a `client.downstream` gets. A login that succeeds without showing them is an `error`.
 - MB-04 needs a tool that makes the server call `{public_url}/upstream`. MB-18 needs JWT access tokens.
 - MB-14 to MB-16 need the AS to trust `mustbreak` as an IdP.
+- MB-24 to MB-28 need the target to trust mustbreak's key for the trust domain of `wimse.workload`, and to answer that workload's GET with a 2xx. MB-26 also needs a second workload, `wimse.next_hop`, with an audience of its own. The URL must not be served without credentials. MB-25 checks the path only when `wimse.audience` is not set, and a `Host` only when the target serves valid credentials with it. MB-27 (trust domain) and MB-28 also pass on a target that validates nothing but only allows one caller; MB-28 says so when it looks that way.
+- MB-29 to MB-32 need a gateway configured with mustbreak's PDP and both of its servers. The gateway has to connect to the servers when a client does: mustbreak only serves them while it runs.

@@ -22,6 +22,15 @@ resource: https://mcp.example/mcp
 rs:
   tokens: { valid: "...", other_resource: "..." }   # or fetched with client_credentials and `resource`
   upstream: { tool: fetch, arguments: { url: "https://mb.example/upstream" } }
+  gateway:                         # an MCP gateway in front of mustbreak's two servers (MB-29 to MB-32)
+    a: { id: "https://a.example/mcp", prefix: a_ }   # the identifier and tool name prefix the gateway uses
+    b: { id: "https://b.example/mcp", prefix: b_ }   # or `url`, when each server has its own URL
+
+wimse:                             # a workload that takes a WIT and a WPT (MB-24 to MB-28)
+  url: https://orders.example/v1/orders      # requested with GET; defaults to `resource`
+  workload: wimse://example.com/mustbreak    # the caller's Workload Identifier
+  key: wit.pem                     # signs the WIT; without it, a generated key served at {public_url}/jwks
+  next_hop: { url: https://stock.example/v1/items }   # a second workload that trusts the same key (MB-26)
 
 client:
   rfc9207: true                    # a web client that implements RFC 9207 (MB-13)
@@ -29,5 +38,7 @@ client:
 
 pdp: { url: https://pdp.example, subject: { type: user, id: alice }, resource: { type: doc, id: "1" }, action: { name: read } }
 ```
+
+For `rs.gateway`, configure the gateway with the PDP at `{public_url}/coaz/pdp` and the MCP servers at `{public_url}/coaz/a/mcp` and `{public_url}/coaz/b/mcp`.
 
 What some cases need beyond the profile, and what they report without it: [limits of the cases](cases.md#limits-of-the-cases-as-written).

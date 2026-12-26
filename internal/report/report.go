@@ -31,6 +31,8 @@ type JSONResult struct {
 	Status   check.Status `json:"status"`
 	Detail   string       `json:"detail"`
 	Evidence []string     `json:"evidence,omitempty"`
+	// Undecided is the open spec question of a case that is not asserted.
+	Undecided string `json:"undecided,omitempty"`
 }
 
 func New(version string, role check.Role, target string, outs []check.Outcome) Report {
@@ -44,6 +46,7 @@ func New(version string, role check.Role, target string, outs []check.Outcome) R
 		r.Results = append(r.Results, JSONResult{
 			ID: o.Case.ID, Role: o.Case.Role, Spec: o.Case.Spec, Level: o.Case.Level.String(),
 			Title: o.Case.Title, Status: o.Result.Status, Detail: o.Result.Detail, Evidence: o.Result.Evidence,
+			Undecided: o.Case.Undecided,
 		})
 	}
 	return r
@@ -55,9 +58,17 @@ func JSON(w io.Writer, r Report) error {
 	return enc.Encode(r)
 }
 
+// level is the case's level as text. No keyword covers an undecided case yet.
+func level(c check.Case) string {
+	if c.Undecided != "" {
+		return "-"
+	}
+	return c.Level.String()
+}
+
 // Line is one outcome as a text line, printed as each case finishes.
 func Line(w io.Writer, o check.Outcome, verbose bool) {
-	fmt.Fprintf(w, "%-5s  %s  %-8s  %s\n", strings.ToUpper(string(o.Result.Status)), o.Case.ID, o.Case.Level, o.Case.Title)
+	fmt.Fprintf(w, "%-5s  %s  %-8s  %s\n", strings.ToUpper(string(o.Result.Status)), o.Case.ID, level(o.Case), o.Case.Title)
 	fmt.Fprintf(w, "              %s\n", o.Result.Detail)
 	if verbose || o.Result.Status == check.Fail || o.Result.Status == check.Error {
 		for _, e := range o.Result.Evidence {
@@ -75,7 +86,10 @@ func Summary(w io.Writer, r Report) {
 // List prints the case table.
 func List(w io.Writer, cases []check.Case) {
 	for _, c := range cases {
-		fmt.Fprintf(w, "%s  %-6s  %-8s  %s\n       %s\n", c.ID, c.Role, c.Level, c.Title, c.Spec)
+		fmt.Fprintf(w, "%s  %-6s  %-8s  %s\n       %s\n", c.ID, c.Role, level(c), c.Title, c.Spec)
+		if c.Undecided != "" {
+			fmt.Fprintf(w, "       not asserted, undecided: %s\n", c.Undecided)
+		}
 	}
 }
 
@@ -85,12 +99,14 @@ type ListEntry struct {
 	Spec  string     `json:"spec"`
 	Level string     `json:"level"`
 	Title string     `json:"title"`
+	// Undecided is the open spec question of a case that is not asserted.
+	Undecided string `json:"undecided,omitempty"`
 }
 
 func ListJSON(w io.Writer, cases []check.Case) error {
 	out := make([]ListEntry, 0, len(cases))
 	for _, c := range cases {
-		out = append(out, ListEntry{ID: c.ID, Role: c.Role, Spec: c.Spec, Level: c.Level.String(), Title: c.Title})
+		out = append(out, ListEntry{ID: c.ID, Role: c.Role, Spec: c.Spec, Level: c.Level.String(), Title: c.Title, Undecided: c.Undecided})
 	}
 	enc := json.NewEncoder(w)
 	enc.SetIndent("", "  ")

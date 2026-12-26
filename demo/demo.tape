@@ -3,7 +3,7 @@
 # Set that comes after any other command. The width fits all but one of
 # MB-11's evidence lines; wider would shrink the text too much at 800 px.
 Set Width 1440
-Set Height 760
+Set Height 960
 Require go
 Require curl
 

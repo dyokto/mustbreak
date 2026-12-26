@@ -115,7 +115,7 @@ not own.`,
 
 	rs := &cobra.Command{
 		Use:   "rs",
-		Short: "Test a resource server (an MCP server, or any bearer-protected API)",
+		Short: "Test a resource server (an MCP server or gateway, a WIMSE workload, or any bearer-protected API)",
 		Args:  cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
 			return run(c.Context(), c.OutOrStdout(), c.ErrOrStderr(), check.RoleRS, fl)
@@ -290,10 +290,13 @@ func setup(role check.Role, p *profile.Profile, fl flags, errw io.Writer) (*chec
 			}
 			target = p.Issuer
 		} else {
-			if p.Resource == "" {
-				return nil, "", nop, errors.New("rs: --resource (or resource in the profile) is required")
-			}
 			target = p.Resource
+			if target == "" && p.WIMSE != nil {
+				target = p.WIMSE.URL
+			}
+			if target == "" {
+				return nil, "", nop, errors.New("rs: --resource (or resource or wimse.url in the profile) is required")
+			}
 		}
 		addr := p.Listen
 		if addr == "" {

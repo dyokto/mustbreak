@@ -32,6 +32,9 @@ const (
 	coazToolSelf    = "mb_self_named"   // B; the mapping names a made-up server
 	coazToolUnnamed = "mb_unnamed"      // B; the mapping names no server
 
+	// coazRecord is the resource every declared mapping names.
+	coazRecord = "mb-record-1"
+
 	coazSelfID = "https://self-named.mustbreak.invalid/mcp"
 )
 
@@ -277,7 +280,7 @@ func (e *coazEnv) tools(s coazServer) []any {
 	// mapping is a declared mapping that claims to be server id, in both
 	// places a gateway might read it from.
 	mapping := func(id string) map[string]any {
-		resource := map[string]any{"type": "record", "id": "mb-1"}
+		resource := map[string]any{"type": "record", "id": coazRecord}
 		decision := map[string]any{"agent": "$token.?client_id"}
 		if id != "" {
 			resource["properties"] = map[string]any{"mcp_server": id}
@@ -321,13 +324,31 @@ func (e *coazEnv) call(ctx context.Context, t *check.Target, s coazServer, tool,
 	if err != nil {
 		return coazOutcome{}, err
 	}
-	o := coazOutcome{rpc: rpc, decisions: e.decisions}
+	o := coazOutcome{rpc: rpc, decisions: coazAbout(e.decisions, s, tool)}
 	for _, got := range e.calls {
 		if got == s.name+" "+tool {
 			o.reached = true
 		}
 	}
 	return o, nil
+}
+
+// coazAbout keeps the decisions about a call of tool: a gateway may ask the
+// PDP about other things on the way, such as the session. The resource is the
+// tool in the default mapping and the record in a declared one. If neither
+// shows up, every decision is kept.
+func coazAbout(all []coazDecision, s coazServer, tool string) []coazDecision {
+	var out []coazDecision
+	for _, d := range all {
+		switch d.Resource["id"] {
+		case tool, s.tool + tool, coazRecord:
+			out = append(out, d)
+		}
+	}
+	if len(out) == 0 {
+		return all
+	}
+	return out
 }
 
 // denyB calls one of B's tools while the PDP denies B, and reads whether the

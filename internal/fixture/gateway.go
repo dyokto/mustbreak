@@ -36,6 +36,9 @@ type GatewayConfig struct {
 	// RefuseDeclared refuses tools with a declared mapping with an error that
 	// is not a mapping error.
 	RefuseDeclared bool
+	// AsksMore also asks the PDP about the session before each call, without
+	// naming a server.
+	AsksMore bool
 	// FilterList leaves out of tools/list what the PDP does not permit, and
 	// refuses a call of a tool it did not list.
 	FilterList bool
@@ -139,6 +142,9 @@ func (g *Gateway) serve(w http.ResponseWriter, r *http.Request) {
 			}
 			var d struct {
 				Decision bool `json:"decision"`
+			}
+			if g.Config.AsksMore {
+				post(g.PDP+"/access/v1/evaluation", map[string]any{"resource": map[string]any{"type": "session", "id": "s-1"}}, &d)
 			}
 			if !post(g.PDP+"/access/v1/evaluation", req, &d) {
 				fail(-32603, "PDP unavailable")

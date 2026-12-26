@@ -62,7 +62,8 @@ func runOne(ctx context.Context, c Case, t *Target, limit time.Duration) (res Re
 
 // Tripped reports whether outcomes trip --fail-on at level min: a fail, or
 // an error that leaves the case unchecked, at that level or stronger. An
-// undecided case trips nothing.
+// undecided case trips nothing, not even when it is an error: it vouches for
+// nothing in the first place.
 func Tripped(outs []Outcome, min Level) (failed, unchecked int) {
 	for _, o := range outs {
 		if o.Case.Undecided != "" || o.Case.Level.Rank() < min.Rank() {

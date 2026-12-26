@@ -47,6 +47,7 @@ func TestCOAZ(t *testing.T) {
 		{"replaces the server", fixture.GatewayVuln{}, fixture.GatewayConfig{}, nil},
 		{"replaces it in resource.properties", fixture.GatewayVuln{}, fixture.GatewayConfig{InResource: true}, nil},
 		{"mapping error for a wrong server", fixture.GatewayVuln{}, fixture.GatewayConfig{Verify: true}, nil},
+		{"asks the PDP about the session too", fixture.GatewayVuln{}, fixture.GatewayConfig{AsksMore: true}, nil},
 		{"asks the PDP which tools to list", fixture.GatewayVuln{}, fixture.GatewayConfig{FilterList: true}, nil},
 		{"no server at all", fixture.GatewayVuln{NoServer: true}, fixture.GatewayConfig{}, coazCases},
 		{"server from aud", fixture.GatewayVuln{ServerFromAud: true}, fixture.GatewayConfig{}, coazCases},

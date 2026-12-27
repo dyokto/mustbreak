@@ -57,7 +57,7 @@ func runMB41(ctx context.Context, t *check.Target) check.Result {
 	r.Add("same refresh token again: %s", second)
 	switch {
 	case second.OK() && first.RefreshToken != "" && first.RefreshToken != rt:
-		return r.Fail("the AS rotated the refresh token but still took the old one right after; if that is a configured grace period, set it to zero and run again")
+		return r.Fail("the AS issued a new refresh token but still took the old one; look for a setting that revokes used refresh tokens, or a grace period")
 	case second.OK():
 		return r.Fail("the AS does not rotate a public client's refresh token, and took it twice")
 	case !refused(second):

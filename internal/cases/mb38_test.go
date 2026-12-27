@@ -3,9 +3,11 @@ package cases
 import (
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/dyokto/mustbreak/internal/check"
 	"github.com/dyokto/mustbreak/internal/fixture"
+	"github.com/dyokto/mustbreak/internal/oauth"
 	"github.com/dyokto/mustbreak/internal/profile"
 )
 
@@ -76,5 +78,22 @@ func TestCodeCasesUnavailable(t *testing.T) {
 			expect(t, c, newTarget(t, asProfile(a)), check.Error)
 			a.Close()
 		}
+	}
+}
+
+func TestNotYet(t *testing.T) {
+	now := time.Unix(1000, 0)
+	s := oauth.NewES256Signer()
+	for nbf, want := range map[int64]time.Duration{900: 0, 1000: 0, 1005: 6 * time.Second, 1240: 241 * time.Second} {
+		tok, err := s.Sign("", map[string]any{"nbf": nbf})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := notYet(tok, now); got != want {
+			t.Errorf("nbf %d: %s, want %s", nbf, got, want)
+		}
+	}
+	if got := notYet("opaque", now); got != 0 {
+		t.Errorf("opaque: %s", got)
 	}
 }

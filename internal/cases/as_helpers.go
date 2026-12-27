@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/dyokto/mustbreak/internal/check"
 	"github.com/dyokto/mustbreak/internal/oauth"
@@ -106,6 +107,21 @@ func unavailable(status int) bool {
 	return false
 }
 
+// notYet is how long a token that is a JWT stays unusable because of its
+// nbf, 0 for any other token.
+func notYet(tok string, now time.Time) time.Duration {
+	j, err := oauth.ParseUnverified(tok)
+	if err != nil {
+		return 0
+	}
+	nbf, _ := j.Claims["nbf"].(float64)
+	// A whole second on top: the AS compares seconds.
+	if d := time.Unix(int64(nbf), 0).Sub(now); d > 0 {
+		return d + time.Second
+	}
+	return 0
+}
+
 // refresh uses a refresh token as c.
 func refresh(ctx context.Context, t *check.Target, token string, c *profile.Client, rt string) (oauth.TokenResponse, error) {
 	form := url.Values{}
@@ -151,6 +167,17 @@ func refreshTokenFor(ctx context.Context, t *check.Target, r *check.Recorder, c 
 			return stop("%s could not redeem its code (%s); check it in the profile", c.ID, tr)
 		}
 		if tr.RefreshToken != "" {
+			// An early use is refused for the time, not the client, and may
+			// revoke the token.
+			if wait := notYet(tr.RefreshToken, t.Time()); wait > 10*time.Second {
+				return stop("the refresh token of %s is not valid for another %s (nbf); shorten that, often the access token lifetime, and run again", c.ID, wait.Round(time.Second))
+			} else if wait > 0 {
+				select {
+				case <-ctx.Done():
+					return stop("%v", ctx.Err())
+				case <-time.After(wait):
+				}
+			}
 			return tr.RefreshToken, nil
 		}
 		r.Add("%s, scope %q: no refresh token", c.ID, scope)

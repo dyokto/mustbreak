@@ -49,13 +49,13 @@ sudo dnf install ./mustbreak_*_linux_amd64.rpm
 The action downloads the release archive for the runner, checks it against the release's `checksums.txt`, and runs `mustbreak` with `args`. It runs on Linux and macOS runners.
 
 ```yaml
-- uses: dyokto/mustbreak@v0.1.6
+- uses: dyokto/mustbreak@v0.2.0
   with:
-    version: v0.1.6
+    version: v0.2.0
     args: as --profile .github/mustbreak.yaml --fail-on must
 ```
 
-Releases after v0.1.6 also put the Markdown report (`--report`) on the job summary; `summary: "false"` turns that off.
+The Markdown report (`--report`) goes to the job summary; `summary: "false"` turns that off.
 
 <!-- /tabs -->
 

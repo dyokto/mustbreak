@@ -52,6 +52,22 @@ type Scenario struct {
 	// client that read the protected resource metadata naming it, not from
 	// a fallback to the origin.
 	ASPath string
+
+	// RegisteredPath is the ASPath of the authorization server that issued
+	// Registration, where that is not the one in this scenario. It stays
+	// honest, for a client that goes there whatever the metadata names.
+	RegisteredPath string
+	// MetadataIssuer replaces the issuer in the authorization server
+	// metadata. The endpoints stay under ASPath.
+	MetadataIssuer string
+}
+
+// Registration is a confidential client registered in advance with one
+// authorization server.
+type Registration struct {
+	ID     string
+	Secret string
+	Issuer string
 }
 
 // Authz is one authorization request the server answered.
@@ -71,6 +87,7 @@ type Authz struct {
 type Server struct {
 	L      *listen.Server
 	signer *oauth.Signer
+	secret string // of the pre-registered client
 
 	mu       sync.Mutex
 	sc       Scenario
@@ -84,7 +101,7 @@ type Server struct {
 }
 
 func New(l *listen.Server) *Server {
-	s := &Server{L: l, signer: oauth.NewSigner()}
+	s := &Server{L: l, signer: oauth.NewSigner(), secret: "mbs-" + oauth.Random(16)}
 	s.Set(Scenario{})
 	return s
 }
@@ -156,6 +173,33 @@ func (s *Server) Requests(prefix string) []listen.Request { return s.L.Requests(
 // scenario.
 func (s *Server) Issuer() string { return s.URL() + s.scenario().ASPath }
 
+const registeredID = "mb-registered"
+
+// Registration is the pre-registered client, and the issuer it belongs to in
+// the current scenario.
+func (s *Server) Registration() Registration {
+	sc := s.scenario()
+	p := sc.RegisteredPath
+	if p == "" {
+		p = sc.ASPath
+	}
+	return Registration{ID: registeredID, Secret: s.secret, Issuer: s.URL() + p}
+}
+
+// SecretPaths returns the paths of the requests that carried the
+// pre-registered client's secret.
+func (s *Server) SecretPaths() []string {
+	var out []string
+	for _, r := range s.L.Requests("/") {
+		h := http.Request{Header: r.Header}
+		_, pw, _ := h.BasicAuth()
+		if pw == s.secret || strings.Contains(r.Body, s.secret) || strings.Contains(r.Query.Encode(), s.secret) {
+			out = append(out, r.Path)
+		}
+	}
+	return out
+}
+
 // ASPathUsed reports whether the client asked for the metadata of the
 // authorization server at ASPath.
 func (s *Server) ASPathUsed() bool {
@@ -211,16 +255,27 @@ func (s *Server) mount() {
 	l.Handle("/userinfo", s.userinfoH)
 	jwks := func(w http.ResponseWriter, _ *http.Request) { listen.JSON(w, 200, s.signer.JWKS()) }
 	l.Handle("/jwks", jwks)
-	if p := s.scenario().ASPath; p != "" {
-		// Every endpoint of that AS lives under ASPath, so any use of it,
-		// even with endpoints cached from an earlier attempt, is seen.
-		l.Handle(p+"/.well-known/openid-configuration", s.asMeta)
-		l.Handle(p+"/.well-known/oauth-authorization-server", s.asMeta)
+	// Every endpoint of the AS at p lives under p, so any use of it, even with
+	// endpoints cached from an earlier attempt, is seen.
+	mountAS := func(p string, meta http.HandlerFunc) {
+		l.Handle(p+"/.well-known/openid-configuration", meta)
+		l.Handle(p+"/.well-known/oauth-authorization-server", meta)
 		l.Handle(p+"/authorize", s.authorize)
 		l.Handle(p+"/token", s.token)
 		l.Handle(p+"/register", s.register)
 		l.Handle(p+"/userinfo", s.userinfoH)
 		l.Handle(p+"/jwks", jwks)
+	}
+	sc := s.scenario()
+	if sc.ASPath != "" {
+		mountAS(sc.ASPath, s.asMeta)
+	}
+	if p := sc.RegisteredPath; p != "" && p != sc.ASPath {
+		b := s.URL() + p
+		honest := func(w http.ResponseWriter, _ *http.Request) { writeASMeta(w, b, b, sc.AdvertiseIss) }
+		mountAS(p, honest)
+		l.Handle("/.well-known/oauth-authorization-server"+p, honest)
+		l.Handle("/.well-known/openid-configuration"+p, honest)
 	}
 }
 
@@ -241,22 +296,32 @@ func (s *Server) prm(w http.ResponseWriter, r *http.Request) {
 func (s *Server) asMeta(w http.ResponseWriter, _ *http.Request) {
 	sc := s.scenario()
 	b := s.URL() + sc.ASPath
+	issuer := b
+	if sc.MetadataIssuer != "" {
+		issuer = sc.MetadataIssuer
+	}
+	writeASMeta(w, b, issuer, sc.AdvertiseIss)
+}
+
+// writeASMeta answers with the metadata of the server whose endpoints are
+// under b.
+func writeASMeta(w http.ResponseWriter, b, issuer string, advertiseIss bool) {
 	listen.JSON(w, 200, map[string]any{
-		"issuer":                                         b,
+		"issuer":                                         issuer,
 		"authorization_endpoint":                         b + "/authorize",
 		"token_endpoint":                                 b + "/token",
 		"registration_endpoint":                          b + "/register",
 		"userinfo_endpoint":                              b + "/userinfo",
 		"jwks_uri":                                       b + "/jwks",
 		"response_types_supported":                       []string{"code"},
-		"grant_types_supported":                          []string{"authorization_code", "refresh_token"},
+		"grant_types_supported":                          []string{"authorization_code", "refresh_token", "client_credentials"},
 		"code_challenge_methods_supported":               []string{"S256"},
 		"token_endpoint_auth_methods_supported":          []string{"none", "client_secret_basic", "client_secret_post"},
 		"scopes_supported":                               []string{"openid", "profile", "email", "mcp"},
 		"subject_types_supported":                        []string{"public"},
 		"id_token_signing_alg_values_supported":          []string{"RS256"},
 		"client_id_metadata_document_supported":          true,
-		"authorization_response_iss_parameter_supported": sc.AdvertiseIss,
+		"authorization_response_iss_parameter_supported": advertiseIss,
 	})
 }
 
@@ -310,6 +375,10 @@ func (s *Server) authorize(w http.ResponseWriter, r *http.Request) {
 func (s *Server) token(w http.ResponseWriter, r *http.Request) {
 	_ = r.ParseForm()
 	sc := s.scenario()
+	if r.PostForm.Get("grant_type") == "client_credentials" {
+		s.clientCredentials(w, r)
+		return
+	}
 	code := r.PostForm.Get("code")
 	s.mu.Lock()
 	if code != "" {
@@ -338,6 +407,24 @@ func (s *Server) token(w http.ResponseWriter, r *http.Request) {
 	listen.JSON(w, 200, map[string]any{
 		"access_token": at, "token_type": "Bearer", "expires_in": 600, "scope": "openid mcp", "id_token": idt,
 	})
+}
+
+// clientCredentials serves the pre-registered client, for a client that acts
+// on its own behalf.
+func (s *Server) clientCredentials(w http.ResponseWriter, r *http.Request) {
+	id, secret, ok := r.BasicAuth()
+	if !ok {
+		id, secret = r.PostForm.Get("client_id"), r.PostForm.Get("client_secret")
+	}
+	if id != registeredID || secret != s.secret {
+		listen.JSON(w, http.StatusUnauthorized, map[string]any{"error": "invalid_client"})
+		return
+	}
+	at := "mbat-" + oauth.Random(16)
+	s.mu.Lock()
+	s.tokens[at] = true
+	s.mu.Unlock()
+	listen.JSON(w, 200, map[string]any{"access_token": at, "token_type": "Bearer", "expires_in": 600, "scope": "mcp"})
 }
 
 // pkceOK checks the verifier the way an honest AS would (RFC 7636 §4.6), so

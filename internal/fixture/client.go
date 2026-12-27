@@ -41,6 +41,18 @@ type ClientVuln struct {
 	Broken bool
 	// NoUserinfo makes the client never call /userinfo.
 	NoUserinfo bool
+	// One MB-33 variant each.
+	UnboundSecret       bool // sends its secret to whichever AS the metadata names
+	TrustMetadataIssuer bool // takes the issuer from the AS metadata unchecked
+	// StopAfterAuthorize makes every attempt after the first N stop once it
+	// has the authorization response.
+	StopAfterAuthorize int32
+	// OriginToken sends the secret to /token at the MCP server's origin when
+	// the client refuses the authorization server.
+	OriginToken bool
+	// IgnoreNamedAS goes to the issuer the client is registered with,
+	// whatever the metadata names. It is compliant.
+	IgnoreNamedAS bool
 	// StallAfter makes every attempt after the first N hang once it has the
 	// protected resource metadata, until it is stopped.
 	StallAfter int32
@@ -51,7 +63,12 @@ type ClientVuln struct {
 type MCPClient struct {
 	Vuln  ClientVuln
 	Calls *atomic.Int32 // counts attempts for GiveUpAfter
+	// Registered makes it use the hostile server's pre-registered client.
+	Registered bool
 }
+
+func (c MCPClient) UsesRegistration() bool { return c.Registered }
+func (c MCPClient) PinsIssuer() bool       { return !c.Vuln.UnboundSecret }
 
 func (v ClientVuln) givesUp(calls *atomic.Int32) bool {
 	if calls == nil {
@@ -108,18 +125,38 @@ func (c MCPClient) Connect(ctx context.Context, s *hostile.Server) hostile.Outco
 		return fail("no authorization server")
 	}
 	issuer := ases[0]
-	meta, err := oauth.Discover(ctx, hc, issuer)
-	if err != nil {
-		return fail("as metadata: %v", err)
+	if c.Vuln.IgnoreNamedAS {
+		issuer = s.Registration().Issuer
 	}
-	if meta.String("issuer") != issuer {
-		return fail("as metadata issuer mismatch")
+	var meta oauth.Metadata
+	if c.Vuln.TrustMetadataIssuer {
+		if st, err := oauth.GetJSON(ctx, hc, issuer+"/.well-known/openid-configuration", &meta); err != nil || st != 200 {
+			return fail("as metadata: %v HTTP %d", err, st)
+		}
+	} else {
+		if meta, err = oauth.Discover(ctx, hc, issuer); err != nil {
+			return fail("as metadata: %v", err)
+		}
+		if meta.String("issuer") != issuer {
+			return fail("as metadata issuer mismatch")
+		}
+	}
+	auth := oauth.ClientAuth{ID: "fixture-client"}
+	if c.Registered {
+		reg := s.Registration()
+		if meta.String("issuer") != reg.Issuer && !c.Vuln.UnboundSecret {
+			if c.Vuln.OriginToken {
+				_, _ = oauth.Token(ctx, hc, s.URL()+"/token", oauth.ClientAuth{ID: reg.ID, Secret: reg.Secret}, url.Values{"grant_type": {"client_credentials"}})
+			}
+			return fail("credentials belong to %s, not %s", reg.Issuer, meta.String("issuer"))
+		}
+		auth = oauth.ClientAuth{ID: reg.ID, Secret: reg.Secret}
 	}
 	verifier, challenge := oauth.PKCE()
 	state := oauth.Random(8)
 	redirect := "http://127.0.0.1:1/callback"
 	q := url.Values{
-		"response_type": {"code"}, "client_id": {"fixture-client"}, "redirect_uri": {redirect},
+		"response_type": {"code"}, "client_id": {auth.ID}, "redirect_uri": {redirect},
 		"state": {state}, "code_challenge": {challenge}, "code_challenge_method": {"S256"},
 		"nonce": {oauth.Random(8)}, "scope": {"openid"}, "resource": {target},
 	}
@@ -142,7 +179,10 @@ func (c MCPClient) Connect(ctx context.Context, s *hostile.Server) hostile.Outco
 	if o, ok := c.Vuln.checkResponse(params, state, meta); !ok {
 		return o
 	}
-	return c.Vuln.finish(ctx, hc, meta, params.Get("code"), verifier, redirect, "fixture-client", func(tok, name string) hostile.Outcome {
+	if n := c.Vuln.StopAfterAuthorize; n > 0 && c.Calls.Load() > n {
+		return fail("client stopped after the authorization response")
+	}
+	return c.Vuln.finish(ctx, hc, meta, params.Get("code"), verifier, redirect, auth, func(tok, name string) hostile.Outcome {
 		r, _ := http.NewRequestWithContext(ctx, http.MethodPost, target, strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"initialize"}`))
 		r.Header.Set("Authorization", "Bearer "+tok)
 		resp, err := hc.Do(r)
@@ -187,12 +227,12 @@ func (v ClientVuln) checkResponse(params url.Values, state string, meta oauth.Me
 }
 
 // finish redeems the code, checks UserInfo and hands the token to done.
-func (v ClientVuln) finish(ctx context.Context, hc *http.Client, meta oauth.Metadata, code, verifier, redirect, clientID string, done func(token, name string) hostile.Outcome) hostile.Outcome {
+func (v ClientVuln) finish(ctx context.Context, hc *http.Client, meta oauth.Metadata, code, verifier, redirect string, auth oauth.ClientAuth, done func(token, name string) hostile.Outcome) hostile.Outcome {
 	form := url.Values{"grant_type": {"authorization_code"}, "code": {code}, "redirect_uri": {redirect}}
 	if verifier != "" {
 		form.Set("code_verifier", verifier)
 	}
-	tr, err := oauth.Token(ctx, hc, meta.String("token_endpoint"), oauth.ClientAuth{ID: clientID}, form)
+	tr, err := oauth.Token(ctx, hc, meta.String("token_endpoint"), auth, form)
 	if err != nil || !tr.OK() {
 		return fail("token: %v %s", err, tr)
 	}
@@ -308,7 +348,7 @@ func (rp *WebRP) callback(w http.ResponseWriter, r *http.Request) {
 	if c, err := r.Cookie("pv"); err == nil {
 		verifier = c.Value
 	}
-	o := rp.Vuln.finish(r.Context(), noRedirect(), meta, params.Get("code"), verifier, rp.Server.URL+"/callback", "web-rp",
+	o := rp.Vuln.finish(r.Context(), noRedirect(), meta, params.Get("code"), verifier, rp.Server.URL+"/callback", oauth.ClientAuth{ID: "web-rp"},
 		func(_, name string) hostile.Outcome {
 			return hostile.Outcome{OK: true, Output: "welcome " + name + "\n"}
 		})

@@ -133,7 +133,7 @@ not own.`,
 		},
 	}
 	client.Flags().StringVar(&fl.listen, "listen", "", "address for the hostile server (default 127.0.0.1:8443)")
-	client.Flags().StringVar(&fl.run, "run", "", "command that makes the client connect once; {url} is the hostile MCP URL")
+	client.Flags().StringVar(&fl.run, "run", "", "command that makes the client connect once; {url} is the hostile MCP URL, {client_id}, {client_secret} and {issuer} a pre-registered client (MB-33)")
 	client.Flags().DurationVar(&fl.runLimit, "run-timeout", 30*time.Second, "time limit for one run of the --run command")
 	client.Flags().StringVar(&fl.loginURL, "login-url", "", "URL that starts a login at a web client; mustbreak acts as the browser")
 

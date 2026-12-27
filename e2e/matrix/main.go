@@ -75,6 +75,7 @@ var rows = []row{
 	{"MB-12", "Login CSRF (swapped code)", "client"},
 	{"MB-13", "Wrong or missing iss", "client"},
 	{"MB-17", "UserInfo sub mismatch", "client"},
+	{"MB-33", "Secret sent to another AS", "client"},
 	{"MB-20", "Incomplete AuthZEN request", "pdp"},
 }
 

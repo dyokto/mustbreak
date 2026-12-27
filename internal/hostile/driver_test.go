@@ -68,3 +68,58 @@ func TestBrowserDownstream(t *testing.T) {
 		t.Fatalf("%+v", o)
 	}
 }
+
+// The placeholders carry the pre-registered client, and {issuer} stays the
+// server it belongs to when the scenario names another one.
+func TestCommandRegistration(t *testing.T) {
+	l, err := listen.Start("127.0.0.1:0", false, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = l.Close() }()
+	s := New(l)
+	s.Set(Scenario{ASPath: "/b", RegisteredPath: "/a"})
+	c := Command{Line: "echo {client_id} {client_secret} {issuer}"}
+	if !c.UsesRegistration() || !c.PinsIssuer() || (Command{Line: "x {url}"}).UsesRegistration() {
+		t.Fatal("placeholders not recognised")
+	}
+	reg := s.Registration()
+	if o := c.Connect(context.Background(), s); o.Output != reg.ID+" "+reg.Secret+" "+s.URL()+"/a\n" {
+		t.Fatalf("%+v", o)
+	}
+}
+
+// The secret is seen in Basic and in the body, and client_credentials gets a
+// token only with it.
+func TestSecretPaths(t *testing.T) {
+	l, err := listen.Start("127.0.0.1:0", false, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = l.Close() }()
+	s := New(l)
+	post := func(user, pass, body string) int {
+		req, _ := http.NewRequest(http.MethodPost, s.URL()+"/token", strings.NewReader("grant_type=client_credentials"+body))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		if user != "" {
+			req.SetBasicAuth(user, pass)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = resp.Body.Close()
+		return resp.StatusCode
+	}
+	reg := s.Registration()
+	if st := post(reg.ID, "wrong", ""); st != http.StatusUnauthorized || len(s.SecretPaths()) != 0 {
+		t.Fatalf("wrong secret: HTTP %d, sent %v", st, s.SecretPaths())
+	}
+	if st := post(reg.ID, reg.Secret, ""); st != http.StatusOK || len(s.SecretPaths()) != 1 {
+		t.Fatalf("basic: HTTP %d", st)
+	}
+	s.Set(Scenario{})
+	if st := post("", "", "&client_id="+reg.ID+"&client_secret="+reg.Secret); st != http.StatusOK || len(s.SecretPaths()) != 1 {
+		t.Fatalf("post: HTTP %d", st)
+	}
+}

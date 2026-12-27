@@ -33,6 +33,7 @@ wimse:                             # a workload that takes a WIT and a WPT (MB-2
   next_hop: { url: https://stock.example/v1/items }   # a second workload that trusts the same key (MB-26)
 
 client:
+  run: "my-client connect {url} --id {client_id} --secret {client_secret} --issuer {issuer}"   # the last three only for a client with pre-registered credentials (MB-33)
   rfc9207: true                    # a web client that implements RFC 9207 (MB-13)
   downstream: { token_url: https://dex.example/token, id: app, secret: "...", redirect_uri: https://app.example/cb }   # for a client that is itself an AS (MB-17)
 

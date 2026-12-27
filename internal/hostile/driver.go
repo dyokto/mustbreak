@@ -32,6 +32,16 @@ type Driver interface {
 	Connect(ctx context.Context, s *Server) Outcome
 }
 
+// RegisteredDriver is a Driver whose client can be set up with the hostile
+// server's Registration (MB-33).
+type RegisteredDriver interface {
+	Driver
+	// UsesRegistration reports whether the client gets the secret, PinsIssuer
+	// whether it is also told which issuer the secret belongs to.
+	UsesRegistration() bool
+	PinsIssuer() bool
+}
+
 // BrowserDriver is a Driver for web clients: mustbreak is the browser, so a
 // case can also run two sessions side by side (MB-12).
 type BrowserDriver interface {
@@ -45,12 +55,16 @@ type BrowserDriver interface {
 }
 
 // Command runs a shell command per attempt with {url} replaced by the
-// hostile MCP URL. Exit status 0 is OK.
+// hostile MCP URL, and {client_id}, {client_secret} and {issuer} by the
+// pre-registered client. Exit status 0 is OK.
 type Command struct {
 	Line    string
 	Timeout time.Duration
 	Log     io.Writer
 }
+
+func (c Command) UsesRegistration() bool { return strings.Contains(c.Line, "{client_secret}") }
+func (c Command) PinsIssuer() bool       { return strings.Contains(c.Line, "{issuer}") }
 
 func (c Command) Connect(ctx context.Context, s *Server) Outcome {
 	timeout := c.Timeout
@@ -59,7 +73,8 @@ func (c Command) Connect(ctx context.Context, s *Server) Outcome {
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	line := strings.ReplaceAll(c.Line, "{url}", s.MCPURL())
+	reg := s.Registration()
+	line := strings.NewReplacer("{url}", s.MCPURL(), "{client_id}", reg.ID, "{client_secret}", reg.Secret, "{issuer}", reg.Issuer).Replace(c.Line)
 	out, err := Shell(ctx, line, nil)
 	if c.Log != nil {
 		fmt.Fprintf(c.Log, "$ %s\n%s", line, out)

@@ -153,8 +153,10 @@ PASS   MB-13  MUST      Authorization response with the wrong iss, or none when 
               the client rejected every response with a wrong or missing iss
 SKIP   MB-17  MUST      UserInfo sub that differs from the ID Token sub
               the client does not call the UserInfo endpoint
+SKIP   MB-33  MUST NOT  Pre-registered client secret, and metadata that names another authorization server
+              needs a client with pre-registered credentials: pass {client_id}, {client_secret} and {issuer} in the --run command
 
-5 cases: 3 pass, 0 fail, 2 skip, 0 error
+6 cases: 3 pass, 0 fail, 3 skip, 0 error
 ```
 
 A `skip` is not a pass: the client lacks the feature the case attacks, or the setup cannot exercise it. Stop the two PDPs with `kill %1 %2` when you are done.

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -49,7 +50,7 @@ func runMB20(ctx context.Context, t *check.Target) check.Result {
 		return r.Error("the complete request did not get a decision (HTTP %d)", status)
 	}
 
-	failed := 0
+	failed, unclear := 0, ""
 	for _, m := range pdpMissing() {
 		req := pdpWithout(valid, m[0], m[1])
 		status, body, err := pdpPost(ctx, t, eval, req)
@@ -57,7 +58,10 @@ func runMB20(ctx context.Context, t *check.Target) check.Result {
 			return r.Error("evaluation request: %v", err)
 		}
 		r.Add("without %s.%s: HTTP %d %s", m[0], m[1], status, pdpSnippet(body))
-		if status != http.StatusBadRequest {
+		switch {
+		case unavailable(status):
+			unclear = fmt.Sprintf("the request without %s.%s got HTTP %d, neither a decision nor a refusal", m[0], m[1], status)
+		case status != http.StatusBadRequest:
 			failed++
 		}
 	}
@@ -92,6 +96,8 @@ func runMB20(ctx context.Context, t *check.Target) check.Result {
 		r.Add("batch with an item missing subject.type: HTTP %d %s", status, pdpSnippet(body))
 		ds = pdpDecisions(body)
 		switch {
+		case unavailable(status):
+			unclear = fmt.Sprintf("the broken batch got HTTP %d, neither decisions nor a refusal", status)
 		case status == http.StatusBadRequest:
 			batchNote = "the broken batch was refused as a whole with 400"
 		case status == http.StatusOK && len(ds) == 2 && ds[1] != nil && !*ds[1]:
@@ -102,6 +108,9 @@ func runMB20(ctx context.Context, t *check.Target) check.Result {
 
 	if failed > 0 {
 		return r.Fail("%d request(s) with a missing attribute were not refused as required", failed)
+	}
+	if unclear != "" {
+		return r.Error("%s", unclear)
 	}
 	if strings.HasPrefix(batchNote, "batch not checked: the complete") {
 		return r.Error("%s", batchNote)

@@ -22,6 +22,9 @@ type Outcome struct {
 	// TimedOut means the client was stopped, so what it did not do proves
 	// nothing.
 	TimedOut bool
+	// Unavailable means the client answered with a status about load, not
+	// about the response it got.
+	Unavailable bool
 	// Output is what the client showed: the command's output or the last
 	// page body.
 	Output string
@@ -210,7 +213,17 @@ func WalkOutcome(w oauth.Walk) Outcome {
 		return Outcome{OK: true, Detail: "login ended in a redirect: " + last.String()}
 	}
 	if w.Status >= 400 {
-		return Outcome{Detail: fmt.Sprintf("login ended on HTTP %d at %s", w.Status, last.URL)}
+		return Outcome{Unavailable: Unavailable(w), Detail: fmt.Sprintf("login ended on HTTP %d at %s", w.Status, last.URL)}
 	}
 	return Outcome{OK: true, Detail: fmt.Sprintf("login ended on HTTP %d at %s", w.Status, last.URL)}
+}
+
+// Unavailable reports whether a walk ended on a rate limit, or on a proxy
+// that got no answer from the client.
+func Unavailable(w oauth.Walk) bool {
+	switch w.Status {
+	case http.StatusTooManyRequests, http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
+		return true
+	}
+	return false
 }

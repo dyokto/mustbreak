@@ -20,10 +20,11 @@ var mb17 = check.Case{
 
 // OIDC Core §5.3.2: if the UserInfo sub does not exactly match the ID Token
 // sub, the UserInfo values MUST NOT be used. The mismatched UserInfo carries
-// a unique marker in sub, name and email. A failed login passes; a login
-// that shows the marker (page, command output, or the ID Token a downstream
-// client gets) fails; a login that succeeds without showing anything cannot
-// be judged.
+// one marker in sub and another in name and email. Output that shows the
+// second one (page, command output, or the ID Token a downstream client gets)
+// fails, also when the login then failed: the client had taken the values. The
+// sub alone fails only a login that succeeded, since an error message may
+// quote it. A login that succeeds without showing anything cannot be judged.
 func runMB17(ctx context.Context, t *check.Target) check.Result {
 	var r check.Recorder
 	if why := clientReady(t); why != "" {
@@ -40,7 +41,8 @@ func runMB17(ctx context.Context, t *check.Target) check.Result {
 		return r.Error("%v", ctx.Err())
 	}
 	marker := "mb-mallory-" + strings.ToLower(oauth.Random(6))
-	o = clientAttempt(ctx, t, &r, "UserInfo sub "+marker+", ID Token sub mb-alice", hostile.Scenario{UserinfoSub: marker})
+	name := "mb-trudy-" + strings.ToLower(oauth.Random(6))
+	o = clientAttempt(ctx, t, &r, "UserInfo sub "+marker+", ID Token sub mb-alice", hostile.Scenario{UserinfoSub: marker, UserinfoName: name})
 	if !clientReachedAuthorize(t) {
 		return r.Error("the attack attempt never reached the authorization endpoint")
 	}
@@ -48,11 +50,15 @@ func runMB17(ctx context.Context, t *check.Target) check.Result {
 		return r.Error("the client did not call the UserInfo endpoint in the attack attempt")
 	}
 	switch {
+	case strings.Contains(o.Output, name), o.OK && strings.Contains(o.Output, marker):
+		r.Add("values from the mismatched UserInfo show up in what the client returned")
+		return r.Fail("the client used UserInfo values whose sub does not match the ID Token")
+	case o.TimedOut:
+		return r.Error(timedOut)
+	case o.Unavailable:
+		return r.Error(clientUnavailable)
 	case !o.OK:
 		return r.Pass("the login failed when the UserInfo sub did not match")
-	case strings.Contains(o.Output, marker):
-		r.Add("%s shows up in what the client returned", marker)
-		return r.Fail("the client used UserInfo values whose sub does not match the ID Token")
 	}
 	return r.Error("the login succeeded but the client showed no user attributes, so whether it used the UserInfo values cannot be seen; make the client print them, or give client.downstream for a client that is itself an AS")
 }

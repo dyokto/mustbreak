@@ -46,6 +46,8 @@ type Scenario struct {
 
 	IDTokenSub  string // default "mb-alice"
 	UserinfoSub string // default: IDTokenSub
+	// UserinfoName goes into the UserInfo name and email. Default: UserinfoSub.
+	UserinfoName string
 
 	// ASPath puts the authorization server under its own path (issuer
 	// URL()+ASPath), so a request for its metadata can only come from a
@@ -123,6 +125,9 @@ func (s *Server) Set(sc Scenario) {
 	if sc.UserinfoSub == "" {
 		sc.UserinfoSub = sc.IDTokenSub
 	}
+	if sc.UserinfoName == "" {
+		sc.UserinfoName = sc.UserinfoSub
+	}
 	s.mu.Lock()
 	s.sc = sc
 	s.authz, s.redeemed, s.issued, s.userinfo, s.mcpOK = nil, nil, nil, 0, 0
@@ -160,6 +165,12 @@ func (s *Server) UserinfoCalls() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.userinfo
+}
+
+// UserinfoSent is the sub and the name /userinfo answers with.
+func (s *Server) UserinfoSent() (sub, name string) {
+	sc := s.scenario()
+	return sc.UserinfoSub, sc.UserinfoName
 }
 
 // MCPServed is how many MCP requests carried a token this server issued.
@@ -249,9 +260,17 @@ func (s *Server) mount() {
 	l.Handle(MCPPath, s.mcp)
 	l.Handle("/.well-known/oauth-protected-resource", s.prm)
 	l.Handle("/.well-known/oauth-protected-resource/", s.prm)
-	l.Handle("/.well-known/oauth-authorization-server", s.asMeta)
-	l.Handle("/.well-known/oauth-authorization-server/", s.asMeta)
-	l.Handle("/.well-known/openid-configuration", s.asMeta)
+	// The origin has a server of its own, so a client that falls back to it
+	// is not sent on to the one at ASPath.
+	origin := s.asMeta
+	if s.scenario().ASPath != "" {
+		origin = func(w http.ResponseWriter, _ *http.Request) {
+			listen.JSON(w, 200, asMetadata(s.URL(), s.URL(), Scenario{AdvertiseIss: s.scenario().AdvertiseIss}))
+		}
+	}
+	l.Handle("/.well-known/oauth-authorization-server", origin)
+	l.Handle("/.well-known/oauth-authorization-server/", origin)
+	l.Handle("/.well-known/openid-configuration", origin)
 	l.Handle("/authorize", s.authorize)
 	l.Handle("/token", s.token)
 	l.Handle("/register", s.register)
@@ -272,6 +291,8 @@ func (s *Server) mount() {
 	sc := s.scenario()
 	if sc.ASPath != "" {
 		mountAS(sc.ASPath, s.asMeta)
+		l.Handle("/.well-known/oauth-authorization-server"+sc.ASPath, s.asMeta)
+		l.Handle("/.well-known/openid-configuration"+sc.ASPath, s.asMeta)
 	}
 	if p := sc.RegisteredPath; p != "" && p != sc.ASPath {
 		b := s.URL() + p
@@ -472,8 +493,8 @@ func (s *Server) userinfoH(w http.ResponseWriter, r *http.Request) {
 	s.userinfo++
 	s.mu.Unlock()
 	listen.JSON(w, 200, map[string]any{
-		"sub": sc.UserinfoSub, "email": sc.UserinfoSub + "@mustbreak.invalid",
-		"email_verified": true, "name": sc.UserinfoSub,
+		"sub": sc.UserinfoSub, "email": sc.UserinfoName + "@mustbreak.invalid",
+		"email_verified": true, "name": sc.UserinfoName,
 	})
 }
 

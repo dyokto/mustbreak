@@ -86,6 +86,11 @@ func Discover(ctx context.Context, hc *http.Client, issuer string) (Metadata, er
 		}
 		if err == nil {
 			err = fmt.Errorf("GET %s: HTTP %d", u, status)
+			// The document is there but not now. The other one may lack fields
+			// a case reads, and would turn an outage into a skip.
+			if status == http.StatusTooManyRequests || status == http.StatusServiceUnavailable {
+				return nil, err
+			}
 		}
 		lastErr = err
 	}

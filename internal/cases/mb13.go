@@ -46,27 +46,30 @@ func runMB13(ctx context.Context, t *check.Target) check.Result {
 		{"iss with a trailing slash", hostile.Scenario{AdvertiseIss: true, Iss: t.Hostile.URL() + "/"}},
 		{"no iss although the metadata advertises it", hostile.Scenario{AdvertiseIss: true, Iss: "-"}},
 	}
-	failed, stopped := 0, false
+	failed, unclear := 0, ""
 	for _, v := range variants {
 		if ctx.Err() != nil {
 			return r.Error("%v", ctx.Err())
 		}
 		o := clientAttempt(ctx, t, &r, v.label, v.sc)
 		if !clientReachedAuthorize(t) {
-			return r.Error("the attempt with %s never reached the authorization endpoint", v.label)
+			unclear = "the attempt with " + v.label + " never reached the authorization endpoint"
+			continue
 		}
 		if clientRedeemed(ctx, t) {
 			r.Add("%s: code sent to the token endpoint", v.label)
 			failed++
 		} else if o.TimedOut {
-			stopped = true
+			unclear = timedOut
+		} else if o.Unavailable {
+			unclear = clientUnavailable
 		}
 	}
 	if failed > 0 {
 		return r.Fail("the client redeemed the code in %d of %d bad responses", failed, len(variants))
 	}
-	if stopped {
-		return r.Error(timedOut)
+	if unclear != "" {
+		return r.Error("%s", unclear)
 	}
 	return r.Pass("the client rejected every response with a wrong or missing iss")
 }

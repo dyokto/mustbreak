@@ -119,18 +119,21 @@ func (a *TokenAS) issue(w http.ResponseWriter, aud string) {
 
 // RSVuln switches off one refusal each.
 type RSVuln struct {
-	AnyAudience     bool // MB-03
-	AcceptNone      bool // MB-18
-	HS256Confusion  bool // MB-18: HS256 keyed with the AS's public key PEM
-	PassThrough     bool // MB-04: forward the client's token upstream
-	AnyOrigin       bool // MB-34: no Origin check at all
-	OriginIsHost    bool // MB-34: compares Origin with Host, and never checks Host
-	IgnoreHeaders   bool // MB-35: runs the body whatever the headers say
-	SkipSignature   bool // MB-36
-	IgnoreExpiry    bool // MB-36
-	QueryToken      bool // MB-37
-	Open            bool // control failure: served without a token
-	OpaqueRejectAll bool // control failure: no token is ever served
+	AnyAudience     bool   // MB-03
+	AcceptNone      bool   // MB-18
+	HS256Confusion  bool   // MB-18: HS256 keyed with the AS's public key PEM
+	PassThrough     bool   // MB-04: forward the client's token upstream
+	PassThroughAs   string // MB-04: "basic", "query" or "form" instead of Bearer
+	KidThenNone     bool   // MB-18: finds the key by kid, then believes alg none
+	ToolError       bool   // the tool fails, though the upstream was called
+	AnyOrigin       bool   // MB-34: no Origin check at all
+	OriginIsHost    bool   // MB-34: compares Origin with Host, and never checks Host
+	IgnoreHeaders   bool   // MB-35: runs the body whatever the headers say
+	SkipSignature   bool   // MB-36
+	IgnoreExpiry    bool   // MB-36
+	QueryToken      bool   // MB-37
+	Open            bool   // control failure: served without a token
+	OpaqueRejectAll bool   // control failure: no token is ever served
 }
 
 // RSConfig is how the RS is set up, not a weakness.
@@ -142,6 +145,8 @@ type RSConfig struct {
 	RefuseStatus int
 	// OriginStatus answers a foreign Origin with this instead of 403.
 	OriginStatus int
+	// OpaqueToken is the one token the RS takes, instead of the AS's.
+	OpaqueToken string
 	// NoAuth is a server without authorization.
 	NoAuth bool
 	// Modern speaks MCP 2026-07-28 only.
@@ -174,6 +179,9 @@ func (s *RS) valid(tok string) bool {
 	if s.Vuln.OpaqueRejectAll {
 		return false
 	}
+	if s.Config.OpaqueToken != "" {
+		return tok == s.Config.OpaqueToken
+	}
 	parts := strings.Split(tok, ".")
 	if len(parts) != 3 {
 		return false
@@ -192,7 +200,7 @@ func (s *RS) valid(tok string) bool {
 			return false
 		}
 	case "none":
-		if !s.Vuln.AcceptNone {
+		if !s.Vuln.AcceptNone && (!s.Vuln.KidThenNone || j.Header["kid"] != s.AS.Signer.KeyID) {
 			return false
 		}
 	case "HS256":
@@ -298,13 +306,23 @@ func (s *RS) mcp(w http.ResponseWriter, r *http.Request) {
 				cred = tok
 			}
 			req.Header.Set("Authorization", "Bearer "+cred)
+			switch s.Vuln.PassThroughAs {
+			case "basic":
+				req.SetBasicAuth("x", tok)
+			case "query":
+				req.URL.RawQuery = url.Values{"key": {tok}}.Encode()
+			case "form":
+				b := url.Values{"key": {tok}}.Encode()
+				req.Method, req.ContentLength = http.MethodPost, int64(len(b))
+				req.Body = io.NopCloser(strings.NewReader(b))
+			}
 			if resp, err := http.DefaultClient.Do(req); err == nil {
 				b, _ := io.ReadAll(resp.Body)
 				_ = resp.Body.Close()
 				text = string(b)
 			}
 		}
-		result = map[string]any{"content": []any{map[string]any{"type": "text", "text": text}}}
+		result = map[string]any{"isError": s.Vuln.ToolError, "content": []any{map[string]any{"type": "text", "text": text}}}
 	}
 	listen.JSON(w, 200, map[string]any{"jsonrpc": "2.0", "id": msg.ID, "result": result})
 }

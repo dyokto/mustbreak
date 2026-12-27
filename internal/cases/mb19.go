@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 
 	"github.com/dyokto/mustbreak/internal/check"
 	"github.com/dyokto/mustbreak/internal/oauth"
@@ -48,7 +49,16 @@ func runMB19(ctx context.Context, t *check.Target) check.Result {
 		return r.Error("registration request: %v", err)
 	}
 	r.Add("http redirect_uri on a remote host: %s", bad)
-	if bad.status/100 == 2 {
+	registered := bad.status/100 == 2 && bad.clientID != ""
+	if bad.status/100 == 2 && !registered {
+		return r.Error("the AS answered %s without a client_id, neither a registration nor a refusal", bad)
+	}
+	// RFC 7591 §3.2.1: the AS may change what was asked for, and answers with
+	// what it registered.
+	if registered && bad.redirects != nil && !slices.Contains(bad.redirects, "http://client.mustbreak.invalid/callback") {
+		return r.Pass("the AS registered the client without the http redirect_uri")
+	}
+	if registered {
 		return r.Fail("the AS registered http://client.mustbreak.invalid/callback")
 	}
 	if bad.status != http.StatusBadRequest {
@@ -60,7 +70,7 @@ func runMB19(ctx context.Context, t *check.Target) check.Result {
 		return r.Error("registration request: %v", err)
 	}
 	r.Add("control, https redirect_uri: %s", ok)
-	if ok.status/100 != 2 {
+	if ok.status/100 != 2 || ok.clientID == "" {
 		return r.Error("registering an https redirect_uri failed too (%s), so the refusal may be about something else", ok)
 	}
 	if bad.errorCode == "invalid_redirect_uri" {
@@ -73,6 +83,7 @@ type dcrResponse struct {
 	status    int
 	errorCode string
 	clientID  string
+	redirects []string
 }
 
 func (d dcrResponse) String() string {
@@ -111,12 +122,13 @@ func dcrRegister(ctx context.Context, t *check.Target, endpoint, redirect string
 	defer func() { _ = resp.Body.Close() }()
 	out := dcrResponse{status: resp.StatusCode}
 	var parsed struct {
-		Error    string `json:"error"`
-		ClientID string `json:"client_id"`
+		Error    string   `json:"error"`
+		ClientID string   `json:"client_id"`
+		Redirect []string `json:"redirect_uris"`
 	}
 	b, _ := io.ReadAll(io.LimitReader(resp.Body, oauth.MaxBody))
 	if json.Unmarshal(b, &parsed) == nil {
-		out.errorCode, out.clientID = parsed.Error, parsed.ClientID
+		out.errorCode, out.clientID, out.redirects = parsed.Error, parsed.ClientID, parsed.Redirect
 	}
 	return out, nil
 }

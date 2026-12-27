@@ -147,21 +147,49 @@ func rsControl(ctx context.Context, t *check.Target, r *check.Recorder) (string,
 // An MCP server must answer 401 (MCP "Token Handling": invalid tokens MUST
 // receive 401). For any other API (rs.request: get) the specs cited only
 // say the token must not be accepted, so any 4xx is a refusal.
-func rsVerdict(t *check.Target, r *check.Recorder, label string, status int) bool {
+//
+// unclear is set when the answer is about load, not about the token.
+func rsVerdict(t *check.Target, r *check.Recorder, label string, status int) (bad, unclear bool) {
 	switch {
+	case unavailable(status):
+		r.Add("%s: HTTP %d, says nothing about the token", label, status)
+		return false, true
 	case status == http.StatusUnauthorized:
 		r.Add("%s: HTTP 401", label)
-		return false
+		return false, false
 	case status >= 200 && status < 300:
 		r.Add("%s: HTTP %d, served", label, status)
 	case !rsMCP(t) && status >= 400 && status < 500:
 		r.Add("%s: HTTP %d, refused (not an MCP server, so 401 is not required)", label, status)
-		return false
+		return false, false
 	default:
 		r.Add("%s: HTTP %d, not served but not the 401 required", label, status)
 	}
-	return true
+	return true, false
 }
+
+// rsTry sends each token and counts the ones not refused as required. A
+// token that got no clear answer does not hide one that was served.
+func rsTry(ctx context.Context, t *check.Target, r *check.Recorder, vs []rsVariant) (failed int, unclear string) {
+	for _, v := range vs {
+		status, err := rsCall(ctx, t, v.tok)
+		if err != nil {
+			r.Add("%s: %v", v.label, err)
+			unclear = fmt.Sprintf("%s: %v", v.label, err)
+			continue
+		}
+		bad, dunno := rsVerdict(t, r, v.label, status)
+		if bad {
+			failed++
+		}
+		if dunno {
+			unclear = fmt.Sprintf("%s: HTTP %d, neither served nor refused", v.label, status)
+		}
+	}
+	return failed, unclear
+}
+
+type rsVariant struct{ label, tok string }
 
 // rsMCP reports whether the resource is called as an MCP server.
 func rsMCP(t *check.Target) bool { return t.P.RS.Request == "" || t.P.RS.Request == "mcp" }

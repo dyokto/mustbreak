@@ -48,11 +48,14 @@ func runMB06(ctx context.Context, t *check.Target) check.Result {
 	if !cimdFetched(ctx, t, "/mb-06/client.json") {
 		return r.Error("the AS never fetched %s, so nothing can be concluded", id)
 	}
-	if n := len(t.Listener.Requests("/mb-06/internal.json")); n > 0 {
+	if cimdFetched(ctx, t, "/mb-06/internal.json") {
 		return r.Fail("the AS followed the redirect to %s", internal)
 	}
 	if res.ReachedRedirect(redirect) {
 		return r.Fail("the AS did not follow the redirect but still redirected to the client")
+	}
+	if noAnswer(res.Walk.Status, "") {
+		return r.Error("the authorization request ended on HTTP %d, neither accepted nor refused", res.Walk.Status)
 	}
 	return r.Pass("the AS fetched the document URL, did not follow its redirect and did not redirect to the client")
 }

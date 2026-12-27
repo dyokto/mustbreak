@@ -2,6 +2,8 @@ package cases
 
 import (
 	"context"
+	"encoding/json"
+	"net/http"
 	"strings"
 
 	"github.com/dyokto/mustbreak/internal/check"
@@ -38,8 +40,13 @@ func runMB08(ctx context.Context, t *check.Target) check.Result {
 	id := t.PublicURL + "/mb-08/client.json"
 	redirect := t.PublicURL + "/mb-08/callback"
 	doc := cimdDoc(id, redirect)
-	doc["mb_padding"] = strings.Repeat("a", cimdLargeDoc)
-	cimdServe(t, "/mb-08/client.json", doc)
+	// Padded with whitespace: an unknown member could be what the AS refuses.
+	t.Listener.Handle("/mb-08/client.json", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		_, _ = w.Write([]byte(strings.Repeat(" ", cimdLargeDoc)))
+		_ = json.NewEncoder(w).Encode(doc)
+	})
 
 	res, err := cimdAuthorize(ctx, t, authz, id, redirect)
 	if err != nil {

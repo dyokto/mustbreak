@@ -54,11 +54,13 @@ func runMB35(ctx context.Context, t *check.Target) check.Result {
 		{"Mcp-Method tools/list, body server/discover", map[string]string{"Mcp-Method": "tools/list"}},
 		{"no Mcp-Method", map[string]string{"Mcp-Method": ""}},
 	}
-	served, wrong := 0, 0
+	served, wrong, unclear := 0, 0, ""
 	for _, v := range variants {
 		resp, err := send(v.h)
 		if err != nil && resp.Status == 0 {
-			return r.Error("%s: %v", v.label, err)
+			r.Add("%s: %v", v.label, err)
+			unclear = v.label
+			continue
 		}
 		r.Add("%s: %s", v.label, resp)
 		switch {
@@ -66,7 +68,7 @@ func runMB35(ctx context.Context, t *check.Target) check.Result {
 		case resp.Status >= 200 && resp.Status < 300 && resp.Error == nil:
 			served++
 		case resp.Status >= 500 || resp.Status == http.StatusTooManyRequests:
-			return r.Error("%s: HTTP %d, neither served nor refused", v.label, resp.Status)
+			unclear = v.label
 		default:
 			wrong++
 		}
@@ -76,6 +78,9 @@ func runMB35(ctx context.Context, t *check.Target) check.Result {
 	}
 	if wrong > 0 {
 		return r.Fail("%d of %d mismatches were refused, but not with the HTTP 400 required", wrong, len(variants))
+	}
+	if unclear != "" {
+		return r.Error("the request with %s was neither served nor refused", unclear)
 	}
 	return r.Pass("all %d mismatches were refused with HTTP 400", len(variants))
 }

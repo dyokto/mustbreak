@@ -205,10 +205,12 @@ func (j *JWT) Audiences() []string {
 }
 
 // Unsigned re-encodes the token with alg "none" and an empty signature
-// (RFC 7515 §A.5 / RFC 7519 §6).
-func (j *JWT) Unsigned() string {
+// (RFC 7515 §A.5 / RFC 7519 §6), with or without the kid it had.
+func (j *JWT) Unsigned(keepKid bool) string {
 	h := copyMap(j.Header)
-	delete(h, "kid")
+	if !keepKid {
+		delete(h, "kid")
+	}
 	h["alg"] = "none"
 	return encodeSegment(h) + "." + encodeSegment(j.Claims) + "."
 }

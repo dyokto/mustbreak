@@ -24,12 +24,15 @@ func runMB42(ctx context.Context, t *check.Target) check.Result {
 	if why := clientFromResource(t); why != "" {
 		return r.Skip("%s", why)
 	}
+	// Only the server whose metadata this is: a client that refuses it may
+	// still try the origin.
+	asked := func() bool { return len(t.Hostile.Requests(clientASPath+"/authorize")) > 0 }
 	clientAttempt(ctx, t, &r, "control, honest metadata", hostile.Scenario{ASPath: clientASPath})
-	if !t.WaitFor(ctx, func() bool { return clientReachedAuthorize(t) }) {
+	if !t.WaitFor(ctx, asked) {
 		return r.Error("the client sent no authorization request even with honest metadata, so a refusal would mean nothing")
 	}
 	o := clientAttempt(ctx, t, &r, "metadata without code_challenge_methods_supported", hostile.Scenario{ASPath: clientASPath, NoPKCEMetadata: true})
-	went := t.WaitFor(ctx, func() bool { return clientReachedAuthorize(t) })
+	went := t.WaitFor(ctx, asked)
 	switch {
 	case went:
 		return r.Fail("the client sent an authorization request to a server that does not say it supports PKCE")

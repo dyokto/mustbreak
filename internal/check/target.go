@@ -129,7 +129,7 @@ func (t *Target) login(ctx context.Context, l *profile.Login, res oauth.AuthzRes
 		return res, fmt.Errorf("login command: %w: %s", err, lastLine(stderr.String()))
 	}
 	last := lastLine(out)
-	hop := oauth.Hop{URL: "login: " + l.Run}
+	hop := oauth.Hop{URL: "login command"}
 	switch {
 	case strings.HasPrefix(last, "http://") || strings.HasPrefix(last, "https://"):
 		hop.Status, hop.Location = http.StatusFound, last

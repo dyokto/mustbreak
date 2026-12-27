@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"strings"
 	"testing"
 
 	"github.com/dyokto/mustbreak/internal/profile"
@@ -50,7 +49,7 @@ func TestAuthorizeLogin(t *testing.T) {
 			if tc.redirected != "" && (res.Code() != "x" || !res.ReachedRedirect("https://client.example/cb")) {
 				t.Fatalf("response params %v", res.Params)
 			}
-			if !strings.HasPrefix(res.Walk.Last().URL, "login: ") {
+			if res.Walk.Last().URL != "login command" {
 				t.Fatalf("last hop %v", res.Walk.Last())
 			}
 		})

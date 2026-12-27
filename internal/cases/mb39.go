@@ -43,7 +43,7 @@ func runMB39(ctx context.Context, t *check.Target) check.Result {
 			return r.Error("%s could not redeem its own code (%s); check it in the profile", p.owner.ID, tr)
 		}
 	}
-	failed := 0
+	failed, unclear := 0, ""
 	for _, p := range pairs {
 		code, verifier, _, err := codeFor(ctx, t, authz, p.owner, "S256", nil)
 		if err != nil {
@@ -62,11 +62,14 @@ func runMB39(ctx context.Context, t *check.Target) check.Result {
 		case tr.OK():
 			failed++
 		case !refused(tr):
-			return r.Error("the request by the other client got %s, neither a token nor a refusal", tr)
+			unclear = tr.String()
 		}
 	}
 	if failed > 0 {
 		return r.Fail("%d of %d codes were redeemed by a client they were not issued to", failed, len(pairs))
+	}
+	if unclear != "" {
+		return r.Error("the request by the other client got %s, neither a token nor a refusal", unclear)
 	}
 	return r.Pass("no code was redeemed by another client")
 }

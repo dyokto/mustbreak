@@ -86,7 +86,11 @@ func (c *Client) Call(ctx context.Context, method string, params any, notify boo
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json, text/event-stream")
-	req.Header.Set("MCP-Protocol-Version", ProtocolVersion)
+	if method != "initialize" {
+		// The version is not agreed on before that, and an older server refuses
+		// a header with one it does not know.
+		req.Header.Set("MCP-Protocol-Version", ProtocolVersion)
+	}
 	if c.Modern {
 		req.Header.Set("MCP-Protocol-Version", ModernVersion)
 		req.Header.Set("Mcp-Method", method)

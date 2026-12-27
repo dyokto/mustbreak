@@ -49,7 +49,7 @@ type Walk struct {
 	// a non-redirect response.
 	Stopped string
 	Status  int    // status of the last response
-	Body    string // first bytes of the last body
+	Body    string // the last body, up to MaxBody
 }
 
 // Last is the final hop.
@@ -75,7 +75,7 @@ func (b *Browser) Follow(ctx context.Context, start string, follow func(*url.URL
 		if err != nil {
 			return w, err
 		}
-		body, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, MaxBody))
 		_ = resp.Body.Close()
 		h := Hop{URL: next, Status: resp.StatusCode}
 		w.Status, w.Body = resp.StatusCode, string(body)
@@ -110,7 +110,7 @@ func SameRedirect(target, loc string) bool {
 	if err1 != nil || err2 != nil {
 		return false
 	}
-	if t.Scheme != l.Scheme || t.Host != l.Host || t.EscapedPath() != l.EscapedPath() {
+	if t.Scheme != l.Scheme || t.Host != l.Host || t.Opaque != l.Opaque || t.EscapedPath() != l.EscapedPath() {
 		return false
 	}
 	lq := l.Query()

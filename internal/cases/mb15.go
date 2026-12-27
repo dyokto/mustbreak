@@ -44,6 +44,9 @@ func runMB15(ctx context.Context, t *check.Target) check.Result {
 		return r.Error("token request: %v", err)
 	}
 	r.Add("expired 10 minutes ago: %s", tr)
+	if noAnswer(tr.Status, tr.Error) {
+		return r.Error("the expired ID-JAG got %s, neither a token nor a refusal", tr)
+	}
 	expiredOK := !tr.OK() && tr.Error == "invalid_grant"
 
 	near := env.claims(now)

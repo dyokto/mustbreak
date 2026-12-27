@@ -22,7 +22,8 @@ var mb11 = check.Case{
 // RFC 9700 §2.1 and §4.1.3: exact string matching of redirect_uri, with the
 // localhost port of native apps as the only exception. RFC 6749 §4.1.2.1:
 // on a mismatch the AS MUST NOT redirect to the given URI. Any redirect to a
-// variant, with a code or an error, fails the case.
+// variant, with a code or an error, fails the case, and so does a code sent
+// anywhere.
 func runMB11(ctx context.Context, t *check.Target) check.Result {
 	var r check.Recorder
 	c := anyClient(t.P)
@@ -44,21 +45,29 @@ func runMB11(ctx context.Context, t *check.Target) check.Result {
 	}
 	r.Add("control, registered redirect_uri: code issued")
 
-	failed := 0
+	failed, unclear := 0, error(nil)
 	for _, v := range variants {
 		_, _, res, err := codeFor(ctx, t, authz, c, "S256", func(p url.Values) { p.Set("redirect_uri", v.uri) })
 		if err != nil && !errors.Is(err, errNoCode) {
-			return r.Error("authorization request: %v", err)
+			r.Add("%s (%s): %v", v.name, v.uri, err)
+			unclear = err
+			continue
 		}
 		r.Add("%s (%s): %s", v.name, v.uri, res.Summary())
-		if res.ReachedRedirect(v.uri) {
+		// A code sent to the registered URI also says the variant matched.
+		// The prefix catches a Location that is no longer a valid URI plus
+		// parameters, such as ?added=1?code=x.
+		if res.ReachedRedirect(v.uri) || res.Code() != "" || strings.HasPrefix(res.RedirectedTo, v.uri) {
 			failed++
 		}
 	}
 	if failed > 0 {
-		return r.Fail("the AS redirected to %d of %d redirect_uri variants", failed, len(variants))
+		return r.Fail("the AS accepted %d of %d redirect_uri variants", failed, len(variants))
 	}
-	return r.Pass("the AS redirected to none of the %d redirect_uri variants", len(variants))
+	if unclear != nil {
+		return r.Error("authorization request: %v", unclear)
+	}
+	return r.Pass("the AS accepted none of the %d redirect_uri variants", len(variants))
 }
 
 type redirectVariant struct{ name, uri string }
@@ -70,6 +79,10 @@ func redirectVariants(registered string) ([]redirectVariant, error) {
 	u, err := url.Parse(registered)
 	if err != nil {
 		return nil, err
+	}
+	if u.Opaque != "" {
+		// com.example.app:callback
+		u.Path, u.Opaque, u.OmitHost = u.Opaque, "", true
 	}
 	with := func(edit func(*url.URL)) string {
 		c := *u

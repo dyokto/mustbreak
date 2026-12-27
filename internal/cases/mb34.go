@@ -46,7 +46,7 @@ func runMB34(ctx context.Context, t *check.Target) check.Result {
 		return resp.Status, nil
 	}
 
-	failed, wrong := 0, 0
+	failed, wrong, unclear := 0, 0, 0
 	origin := "https://" + foreignHost
 	status, err := send(origin, "")
 	if err != nil {
@@ -60,7 +60,7 @@ func runMB34(ctx context.Context, t *check.Target) check.Result {
 	case status >= 400 && status < 500 && status != http.StatusTooManyRequests:
 		wrong = status
 	default:
-		return r.Error("the request with Origin %s got HTTP %d, neither served nor refused", origin, status)
+		unclear = status
 	}
 
 	if loopbackHost(u.Hostname()) {
@@ -77,7 +77,7 @@ func runMB34(ctx context.Context, t *check.Target) check.Result {
 		case status >= 200 && status < 300:
 			failed++
 		case status < 400 || status >= 500 || status == http.StatusTooManyRequests:
-			return r.Error("the DNS rebinding request got HTTP %d, neither served nor refused", status)
+			unclear = status
 		}
 	}
 	if failed > 0 {
@@ -85,6 +85,9 @@ func runMB34(ctx context.Context, t *check.Target) check.Result {
 	}
 	if wrong != 0 {
 		return r.Fail("the server refused the foreign Origin with HTTP %d; 403 is required", wrong)
+	}
+	if unclear != 0 {
+		return r.Error("a request got HTTP %d, neither served nor refused", unclear)
 	}
 	return r.Pass("requests from another origin were refused")
 }

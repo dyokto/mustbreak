@@ -15,6 +15,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -40,7 +41,7 @@ type Server struct {
 	handlers map[string]http.HandlerFunc
 	prefixes map[string]http.HandlerFunc
 	reqs     []Request
-	conns    int
+	conns    []*conn
 }
 
 // Start listens on addr. With certFile/keyFile empty and useTLS set, it
@@ -105,7 +106,7 @@ func (s *Server) Reset() {
 	s.handlers = map[string]http.HandlerFunc{}
 	s.prefixes = map[string]http.HandlerFunc{}
 	s.reqs = nil
-	s.conns = 0
+	s.conns = nil
 }
 
 // Requests returns the requests whose path starts with prefix.
@@ -121,13 +122,29 @@ func (s *Server) Requests(prefix string) []Request {
 	return out
 }
 
-// Conns is the number of TCP connections accepted since the last Reset,
-// counted before TLS, so a client that gives up on the certificate still
-// shows up.
-func (s *Server) Conns() int {
+// ForgetConns starts the count of ConnsFor over. Connections already open
+// stay out of it.
+func (s *Server) ForgetConns() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.conns
+	s.conns = nil
+}
+
+// ConnsFor counts the TCP connections accepted since the last Reset or
+// ForgetConns that may be about path: they asked for it, or sent something
+// that never became a request, as a client that gives up on the certificate
+// does. A connection that only asked for other paths, or sent nothing, is not
+// counted.
+func (s *Server) ConnsFor(path string) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n := 0
+	for _, c := range s.conns {
+		if c.sent && (len(c.paths) == 0 || slices.Contains(c.paths, path)) {
+			n++
+		}
+	}
+	return n
 }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -138,6 +155,11 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Time: time.Now(), Method: r.Method, Path: r.URL.Path, Query: r.URL.Query(),
 		Header: r.Header.Clone(), Body: string(body), Remote: r.RemoteAddr,
 	})
+	for _, c := range s.conns {
+		if c.RemoteAddr().String() == r.RemoteAddr {
+			c.paths = append(c.paths, r.URL.Path)
+		}
+	}
 	h := s.handlers[r.URL.Path]
 	if h == nil {
 		best := ""
@@ -162,12 +184,32 @@ type countingListener struct {
 
 func (l *countingListener) Accept() (net.Conn, error) {
 	c, err := l.Listener.Accept()
-	if err == nil {
-		l.s.mu.Lock()
-		l.s.conns++
-		l.s.mu.Unlock()
+	if err != nil {
+		return nil, err
 	}
-	return c, err
+	cc := &conn{Conn: c, s: l.s}
+	l.s.mu.Lock()
+	l.s.conns = append(l.s.conns, cc)
+	l.s.mu.Unlock()
+	return cc, nil
+}
+
+// conn records what a connection was used for, below TLS.
+type conn struct {
+	net.Conn
+	s     *Server
+	sent  bool
+	paths []string
+}
+
+func (c *conn) Read(b []byte) (int, error) {
+	n, err := c.Conn.Read(b)
+	if n > 0 {
+		c.s.mu.Lock()
+		c.sent = true
+		c.s.mu.Unlock()
+	}
+	return n, err
 }
 
 func selfSigned() (tls.Certificate, error) {

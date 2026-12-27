@@ -27,7 +27,7 @@ func runMB40(ctx context.Context, t *check.Target) check.Result {
 	if err != nil {
 		return r.Error("metadata: %v", err)
 	}
-	tried, failed := 0, 0
+	tried, failed, unclear := 0, 0, ""
 	for _, p := range pairs {
 		rt, stop := refreshTokenFor(ctx, t, &r, p.owner)
 		if stop != nil {
@@ -58,12 +58,14 @@ func runMB40(ctx context.Context, t *check.Target) check.Result {
 		case tr.OK():
 			failed++
 		case !refused(tr):
-			return r.Error("the request by the other client got %s, neither a token nor a refusal", tr)
+			unclear = tr.String()
 		}
 	}
 	switch {
 	case failed > 0:
 		return r.Fail("%d of %d refresh tokens worked for a client they were not issued to", failed, tried)
+	case unclear != "":
+		return r.Error("the request by the other client got %s, neither a token nor a refusal", unclear)
 	case tried == 0:
 		return r.Skip("the AS issued no refresh token; ask for one with authorize.scope")
 	}

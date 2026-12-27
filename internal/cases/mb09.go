@@ -42,13 +42,14 @@ func runMB09(ctx context.Context, t *check.Target) check.Result {
 	}
 	r.Add("control, S256: code issued")
 
-	failed := 0
+	failed, unclear := 0, error(nil)
 	_, _, res, err := codeFor(ctx, t, authz, c, "plain", nil)
 	if err != nil && !errors.Is(err, errNoCode) {
-		return r.Error("authorization request: %v", err)
+		unclear = err
 	}
 	r.Add("code_challenge_method=plain: %s", res.Summary())
 	switch {
+	case unclear != nil:
 	case res.Code() != "":
 		failed++
 	case res.ReachedRedirect(c.RedirectURI) && res.Params.Get("error") != "invalid_request":
@@ -58,7 +59,7 @@ func runMB09(ctx context.Context, t *check.Target) check.Result {
 
 	_, _, res, err = codeFor(ctx, t, authz, c, "", nil)
 	if err != nil && !errors.Is(err, errNoCode) {
-		return r.Error("authorization request: %v", err)
+		unclear = err
 	}
 	r.Add("no code_challenge: %s", res.Summary())
 	if res.Code() != "" {
@@ -67,6 +68,9 @@ func runMB09(ctx context.Context, t *check.Target) check.Result {
 
 	if failed > 0 {
 		return r.Fail("%d of the two requests were not rejected as required", failed)
+	}
+	if unclear != nil {
+		return r.Error("authorization request: %v", unclear)
 	}
 	return r.Pass("the AS rejected plain and a missing code_challenge from the public client")
 }

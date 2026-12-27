@@ -38,7 +38,9 @@ func runMB35(ctx context.Context, t *check.Target) check.Result {
 		return r.Error("server/discover: %v", err)
 	}
 	r.Add("control, server/discover with matching headers: %s", resp)
-	if unavailable(resp.Status) {
+	// 400 and 404 are what a server that knows only older revisions may say.
+	// Being asked for a token is not: the plain request with it was served.
+	if unavailable(resp.Status) || resp.Status == http.StatusUnauthorized || resp.Status == http.StatusForbidden {
 		return r.Error("server/discover got HTTP %d, so whether the server speaks MCP %s is unknown", resp.Status, mcp.ModernVersion)
 	}
 	var disc struct {

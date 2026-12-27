@@ -120,21 +120,25 @@ func (a *TokenAS) issue(w http.ResponseWriter, aud string) {
 
 // RSVuln switches off one refusal each.
 type RSVuln struct {
-	AnyAudience     bool   // MB-03
-	AcceptNone      bool   // MB-18
-	HS256Confusion  bool   // MB-18: HS256 keyed with the AS's public key PEM
-	PassThrough     bool   // MB-04: forward the client's token upstream
-	PassThroughAs   string // MB-04: "basic", "query", "form" or "path" instead of Bearer
-	KidThenNone     bool   // MB-18: finds the key by kid, then believes alg none
-	ToolError       bool   // the tool fails, though the upstream was called
-	AnyOrigin       bool   // MB-34: no Origin check at all
-	OriginIsHost    bool   // MB-34: compares Origin with Host, and never checks Host
-	IgnoreHeaders   bool   // MB-35: runs the body whatever the headers say
-	SkipSignature   bool   // MB-36
-	IgnoreExpiry    bool   // MB-36
-	QueryToken      bool   // MB-37
-	Open            bool   // control failure: served without a token
-	OpaqueRejectAll bool   // control failure: no token is ever served
+	AnyAudience    bool   // MB-03
+	AcceptNone     bool   // MB-18
+	HS256Confusion bool   // MB-18: HS256 keyed with the AS's public key PEM
+	PassThrough    bool   // MB-04: forward the client's token upstream
+	PassThroughAs  string // MB-04: "basic", "query", "form" or "path" instead of Bearer
+	KidThenNone    bool   // MB-18: finds the key by kid, then believes alg none
+	ToolError      bool   // the tool fails, though the upstream was called
+	AnyOrigin      bool   // MB-34: no Origin check at all
+	OriginIsHost   bool   // MB-34: compares Origin with Host, and never checks Host
+	IgnoreHeaders  bool   // MB-35: runs the body whatever the headers say
+	// MB-35, one refusal each.
+	IgnoreVersionHeader bool // MCP-Protocol-Version is not compared with the body
+	IgnoreMethodHeader  bool // a wrong Mcp-Method is ignored, a missing one is not
+	OptionalMethod      bool // a missing Mcp-Method is ignored, a wrong one is not
+	SkipSignature       bool // MB-36
+	IgnoreExpiry        bool // MB-36
+	QueryToken          bool // MB-37
+	Open                bool // control failure: served without a token
+	OpaqueRejectAll     bool // control failure: no token is ever served
 }
 
 // RSConfig is how the RS is set up, not a weakness.
@@ -150,6 +154,9 @@ type RSConfig struct {
 	OpaqueToken string
 	// NoAuth is a server without authorization.
 	NoAuth bool
+	// HeaderStatus answers headers that contradict the body with this instead
+	// of 400.
+	HeaderStatus int
 	// Version is the revision initialize negotiates, 2025-11-25 if empty.
 	Version string
 	// Modern speaks MCP 2026-07-28 only.
@@ -273,8 +280,12 @@ func (s *RS) mcp(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.Config.Modern {
 		ver, _ := msg.Params.Meta["io.modelcontextprotocol/protocolVersion"].(string)
-		if !s.Vuln.IgnoreHeaders && (r.Header.Get("MCP-Protocol-Version") != ver || r.Header.Get("Mcp-Method") != msg.Method) {
-			rpcError(w, http.StatusBadRequest, msg.ID, -32020)
+		method := r.Header.Get("Mcp-Method")
+		badVersion := r.Header.Get("MCP-Protocol-Version") != ver && !s.Vuln.IgnoreVersionHeader
+		badMethod := method != "" && method != msg.Method && !s.Vuln.IgnoreMethodHeader
+		noMethod := method == "" && !s.Vuln.OptionalMethod
+		if !s.Vuln.IgnoreHeaders && (badVersion || badMethod || noMethod) {
+			rpcError(w, cmp.Or(s.Config.HeaderStatus, http.StatusBadRequest), msg.ID, -32020)
 			return
 		}
 		if ver != "2026-07-28" {

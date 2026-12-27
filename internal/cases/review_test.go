@@ -131,20 +131,38 @@ func TestFlipMiddleChangesHex(t *testing.T) {
 	}
 }
 
-func TestMB35OutageIsNotASkip(t *testing.T) {
-	p := openRS(t, fixture.RSVuln{}, fixture.RSConfig{})
-	tg := newTarget(t, p)
-	base := tg.HTTP.Transport
-	if base == nil {
-		base = http.DefaultTransport
-	}
-	tg.HTTP.Transport = roundTrip(func(r *http.Request) (*http.Response, error) {
-		if r.Header.Get("Mcp-Method") == "server/discover" {
-			return &http.Response{StatusCode: 503, Header: http.Header{}, Body: http.NoBody, Request: r}, nil
+func TestMB35ControlRefused(t *testing.T) {
+	for status, want := range map[int]check.Status{503: check.Error, 401: check.Error, 403: check.Error, 400: check.Skip, 404: check.Skip} {
+		tg := newTarget(t, openRS(t, fixture.RSVuln{}, fixture.RSConfig{}))
+		base := tg.HTTP.Transport
+		if base == nil {
+			base = http.DefaultTransport
 		}
-		return base.RoundTrip(r)
-	})
-	expect(t, mb35, tg, check.Error)
+		tg.HTTP.Transport = roundTrip(func(r *http.Request) (*http.Response, error) {
+			if r.Header.Get("Mcp-Method") == "server/discover" {
+				return &http.Response{StatusCode: status, Header: http.Header{}, Body: http.NoBody, Request: r}, nil
+			}
+			return base.RoundTrip(r)
+		})
+		expect(t, mb35, tg, want)
+	}
+}
+
+func TestMB35EachMismatch(t *testing.T) {
+	for _, tt := range []struct {
+		vuln   fixture.RSVuln
+		status int
+		want   check.Status
+	}{
+		{fixture.RSVuln{IgnoreVersionHeader: true}, 0, check.Fail},
+		{fixture.RSVuln{IgnoreMethodHeader: true}, 0, check.Fail},
+		{fixture.RSVuln{OptionalMethod: true}, 0, check.Fail},
+		{fixture.RSVuln{}, 422, check.Fail},
+		{fixture.RSVuln{}, 429, check.Error},
+	} {
+		p := openRS(t, tt.vuln, fixture.RSConfig{Modern: true, HeaderStatus: tt.status})
+		expect(t, mb35, newTarget(t, p), tt.want)
+	}
 }
 
 // The AS fails on the request with offline_access: nothing is known about

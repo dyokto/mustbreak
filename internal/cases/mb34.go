@@ -3,11 +3,13 @@ package cases
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net"
 	"net/http"
 	"net/url"
 
 	"github.com/dyokto/mustbreak/internal/check"
+	"github.com/dyokto/mustbreak/internal/mcp"
 )
 
 var mb34 = check.Case{
@@ -84,9 +86,15 @@ func runMB34(ctx context.Context, t *check.Target) check.Result {
 	if failed > 0 {
 		return r.Fail("the server answered a request from a web page on another origin")
 	}
-	if wrong != 0 && !names403(ctx, t, tok) {
-		r.Add("the server speaks an MCP revision before %s, which names no status for this refusal", originStatusSince)
-		wrong = 0
+	if wrong != 0 {
+		rev, err := revision(ctx, t, tok)
+		if err != nil {
+			return r.Error("the server refused the foreign Origin with HTTP %d, and which MCP revision it speaks is unknown: %v", wrong, err)
+		}
+		if rev < originStatusSince {
+			r.Add("the server speaks MCP %s, which names no status for this refusal", rev)
+			wrong = 0
+		}
 	}
 	if wrong != 0 {
 		return r.Fail("the server refused the foreign Origin with HTTP %d; 403 is required", wrong)
@@ -101,20 +109,23 @@ func runMB34(ctx context.Context, t *check.Target) check.Result {
 // HTTP 403. The ones before only say the server must validate it.
 const originStatusSince = "2025-11-25"
 
-// names403 reports whether the revision the server negotiates requires 403.
-func names403(ctx context.Context, t *check.Target, tok string) bool {
+// revision is the MCP revision the server negotiates. Revisions are dates, so
+// they sort as text.
+func revision(ctx context.Context, t *check.Target, tok string) (string, error) {
 	if t.MCPModern {
-		return true
+		return mcp.ModernVersion, nil
 	}
 	resp, err := rsClient(t, tok).Hello(ctx)
 	if err != nil {
-		return false
+		return "", err
 	}
 	var res struct {
 		ProtocolVersion string `json:"protocolVersion"`
 	}
-	// Revisions are dates, so they sort as text.
-	return json.Unmarshal(resp.Result, &res) == nil && res.ProtocolVersion >= originStatusSince
+	if json.Unmarshal(resp.Result, &res) != nil || res.ProtocolVersion == "" {
+		return "", fmt.Errorf("initialize got %s without a protocolVersion", resp)
+	}
+	return res.ProtocolVersion, nil
 }
 
 func loopbackHost(host string) bool {

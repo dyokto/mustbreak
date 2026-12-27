@@ -188,3 +188,30 @@ func TestBindingFailureSurvivesAnOutage(t *testing.T) {
 		a.Close()
 	}
 }
+
+// The server refuses with 400, then does not say which revision it speaks.
+func TestMB34UnknownRevision(t *testing.T) {
+	tg := newTarget(t, openRS(t, fixture.RSVuln{}, fixture.RSConfig{OriginStatus: 400}))
+	base := tg.HTTP.Transport
+	if base == nil {
+		base = http.DefaultTransport
+	}
+	refused := false
+	tg.HTTP.Transport = roundTrip(func(r *http.Request) (*http.Response, error) {
+		if r.Header.Get("Origin") != "" {
+			refused = true
+		} else if refused {
+			return &http.Response{StatusCode: 503, Header: http.Header{}, Body: http.NoBody, Request: r}, nil
+		}
+		return base.RoundTrip(r)
+	})
+	expect(t, mb34, tg, check.Error)
+}
+
+func TestASMetadataCasesClientUnavailable(t *testing.T) {
+	for _, c := range []check.Case{mb42, mb43} {
+		tg := clientTarget(t, fixture.ClientVuln{}, false)
+		tg.Driver = &scripted{Driver: tg.Driver, o: func(*hostile.Server) hostile.Outcome { return hostile.Outcome{Unavailable: true} }}
+		expect(t, c, tg, check.Error)
+	}
+}

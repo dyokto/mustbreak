@@ -42,6 +42,8 @@ func runMB42(ctx context.Context, t *check.Target) check.Result {
 		return r.Fail("the client sent an authorization request to a server that does not say it supports PKCE")
 	case o.TimedOut:
 		return r.Error(timedOut)
+	case o.Unavailable:
+		return r.Error(clientUnavailable)
 	}
 	return r.Pass("the client fetched the metadata and went no further")
 }

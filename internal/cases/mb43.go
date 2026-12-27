@@ -47,6 +47,8 @@ func runMB43(ctx context.Context, t *check.Target) check.Result {
 		return r.Fail("the client used metadata that claims issuer %s but was fetched for %s", other, t.Hostile.Issuer())
 	case o.TimedOut:
 		return r.Error(timedOut)
+	case o.Unavailable:
+		return r.Error(clientUnavailable)
 	}
 	return r.Pass("the client fetched the metadata and did not use it")
 }

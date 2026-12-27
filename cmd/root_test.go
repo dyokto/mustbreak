@@ -129,3 +129,17 @@ func TestClientCommandFailureIsShown(t *testing.T) {
 		t.Fatalf("%v\n%s", err, out)
 	}
 }
+
+// A run that never starts leaves the last report alone.
+func TestReportKeptOnUsageError(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "report.md")
+	if err := os.WriteFile(file, []byte("old"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := execute("as", "--report", file); err == nil {
+		t.Fatal("no error without an issuer")
+	}
+	if b, err := os.ReadFile(file); err != nil || string(b) != "old" {
+		t.Fatalf("got %q, %v", b, err)
+	}
+}

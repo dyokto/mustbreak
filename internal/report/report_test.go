@@ -14,7 +14,7 @@ func outcome(id string, s check.Status, detail string, evidence ...string) check
 
 func TestMarkdown(t *testing.T) {
 	md := Markdown(New("1.2.3", check.RoleAS, "https://as.example", []check.Outcome{
-		outcome("MB-01", check.Fail, "got <img src=x> | @someone", "body: ```\n# not a heading"),
+		outcome("MB-01", check.Fail, "got <img src=x> | @someone &commat;other", "body: ```\n# not a heading"),
 		outcome("MB-02", check.Pass, "fine", "not shown"),
 		outcome("MB-03", check.Error, "no answer"),
 	}))
@@ -27,7 +27,7 @@ func TestMarkdown(t *testing.T) {
 			t.Errorf("missing %q in:\n%s", want, md)
 		}
 	}
-	for _, bad := range []string{"<img", "@someone", "not shown"} {
+	for _, bad := range []string{"<img", "@someone", "&commat;", "not shown"} {
 		if strings.Contains(md, bad) {
 			t.Errorf("%q in:\n%s", bad, md)
 		}

@@ -209,7 +209,8 @@ func run(ctx context.Context, w, errw io.Writer, role check.Role, fl flags) erro
 	}
 	if fl.report != "" {
 		// Before the run, which can take minutes.
-		f, err := os.Create(fl.report)
+		// Not truncated: a run that stops here leaves an older report alone.
+		f, err := os.OpenFile(fl.report, os.O_WRONLY|os.O_CREATE, 0o600)
 		if err != nil {
 			return fmt.Errorf("--report: %w", err)
 		}

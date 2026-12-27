@@ -22,7 +22,7 @@ func TestCommandKillsTheGroup(t *testing.T) {
 	s := New(l)
 	start := time.Now()
 	o := Command{Line: "sleep 20 & wait", Timeout: 500 * time.Millisecond}.Connect(context.Background(), s)
-	if o.OK || time.Since(start) > 5*time.Second {
+	if o.OK || !o.TimedOut || time.Since(start) > 5*time.Second {
 		t.Fatalf("took %s, outcome %+v", time.Since(start), o)
 	}
 	o = Command{Line: "echo hello {url}"}.Connect(context.Background(), s)

@@ -1,10 +1,12 @@
 package cases
 
 import (
+	"context"
 	"testing"
 
 	"github.com/dyokto/mustbreak/internal/check"
 	"github.com/dyokto/mustbreak/internal/fixture"
+	"github.com/dyokto/mustbreak/internal/hostile"
 )
 
 func TestMB13(t *testing.T) {
@@ -32,4 +34,25 @@ func TestMB13WebWithoutRFC9207(t *testing.T) {
 	tg := clientTarget(t, fixture.ClientVuln{SkipIssCheck: true}, true)
 	tg.P.Client.RFC9207 = false
 	expect(t, mb13, tg, check.Skip)
+}
+
+// stoppedLate reports every attempt after the first as stopped by the time
+// limit.
+type stoppedLate struct {
+	hostile.Driver
+	n int
+}
+
+func (d *stoppedLate) Connect(ctx context.Context, s *hostile.Server) hostile.Outcome {
+	o := d.Driver.Connect(ctx, s)
+	d.n++
+	o.TimedOut = d.n > 1
+	return o
+}
+
+// A client stopped after the authorization response has not refused it.
+func TestMB13TimedOut(t *testing.T) {
+	tg := clientTarget(t, fixture.ClientVuln{}, false)
+	tg.Driver = &stoppedLate{Driver: tg.Driver}
+	expect(t, mb13, tg, check.Error)
 }

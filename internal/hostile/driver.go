@@ -3,6 +3,7 @@ package hostile
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -18,6 +19,9 @@ import (
 type Outcome struct {
 	OK     bool
 	Detail string
+	// TimedOut means the client was stopped, so what it did not do proves
+	// nothing.
+	TimedOut bool
 	// Output is what the client showed: the command's output or the last
 	// page body.
 	Output string
@@ -59,6 +63,9 @@ func (c Command) Connect(ctx context.Context, s *Server) Outcome {
 	out, err := Shell(ctx, line, nil)
 	if c.Log != nil {
 		fmt.Fprintf(c.Log, "$ %s\n%s", line, out)
+	}
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return Outcome{Detail: fmt.Sprintf("client command stopped after %s", timeout), Output: out, TimedOut: true}
 	}
 	if err != nil {
 		return Outcome{Detail: fmt.Sprintf("client command: %v", err), Output: out}

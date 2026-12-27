@@ -41,6 +41,9 @@ type ClientVuln struct {
 	Broken bool
 	// NoUserinfo makes the client never call /userinfo.
 	NoUserinfo bool
+	// StallAfter makes every attempt after the first N hang once it has the
+	// protected resource metadata, until it is stopped.
+	StallAfter int32
 }
 
 // MCPClient is an MCP client with OAuth, in process. It implements
@@ -93,6 +96,9 @@ func (c MCPClient) Connect(ctx context.Context, s *hostile.Server) hostile.Outco
 	var prm oauth.Metadata
 	if st, err := oauth.GetJSON(ctx, hc, prmURL, &prm); err != nil || st != 200 {
 		return fail("protected resource metadata: %v HTTP %d", err, st)
+	}
+	if n := c.Vuln.StallAfter; n > 0 && c.Calls.Load() > n {
+		return hostile.Outcome{Detail: "stopped", TimedOut: true}
 	}
 	if prm.String("resource") != target && !c.Vuln.SkipResourceCheck {
 		return fail("protected resource metadata is for %s, not %s", prm.String("resource"), target)

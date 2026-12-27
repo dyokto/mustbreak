@@ -36,13 +36,16 @@ func runMB01(ctx context.Context, t *check.Target) check.Result {
 	}
 
 	other := t.Hostile.URL() + "/other"
-	clientAttempt(ctx, t, &r, "metadata claiming resource "+other, hostile.Scenario{ASPath: clientASPath, PRMResource: other})
+	o := clientAttempt(ctx, t, &r, "metadata claiming resource "+other, hostile.Scenario{ASPath: clientASPath, PRMResource: other})
 	used := t.WaitFor(ctx, t.Hostile.ASPathUsed)
 	if !t.Hostile.MetadataFetched() {
 		return r.Error("the client never fetched the protected resource metadata")
 	}
 	if used {
 		return r.Fail("the client used metadata for %s while connecting to %s", other, t.Hostile.MCPURL())
+	}
+	if o.TimedOut {
+		return r.Error(timedOut)
 	}
 	return r.Pass("the client fetched the metadata and did not use it")
 }

@@ -77,10 +77,28 @@ func Line(w io.Writer, o check.Outcome, verbose bool) {
 	}
 }
 
+// Lines prints outcomes as Line does, and says once what several cases in a
+// row could not run for.
+func Lines(w io.Writer, verbose bool) func(check.Outcome) {
+	var prev check.Outcome
+	return func(o check.Outcome) {
+		same := o.Result.Status == check.Error && prev.Result.Status == check.Error &&
+			o.Result.Detail == prev.Result.Detail && len(o.Result.Evidence) == 0
+		if same {
+			short := o
+			short.Result.Detail = "same as " + prev.Case.ID
+			Line(w, short, verbose)
+			return
+		}
+		prev = o
+		Line(w, o, verbose)
+	}
+}
+
 // Summary is the closing line of the text report.
 func Summary(w io.Writer, r Report) {
-	fmt.Fprintf(w, "\n%d cases: %d pass, %d fail, %d skip, %d error\n",
-		len(r.Results), r.Summary["pass"], r.Summary["fail"], r.Summary["skip"], r.Summary["error"])
+	fmt.Fprintf(w, "\n%s: %d pass, %d fail, %d skip, %d error\n",
+		count(len(r.Results)), r.Summary["pass"], r.Summary["fail"], r.Summary["skip"], r.Summary["error"])
 }
 
 // List prints the case table.
@@ -111,4 +129,11 @@ func ListJSON(w io.Writer, cases []check.Case) error {
 	enc := json.NewEncoder(w)
 	enc.SetIndent("", "  ")
 	return enc.Encode(out)
+}
+
+func count(n int) string {
+	if n == 1 {
+		return "1 case"
+	}
+	return fmt.Sprintf("%d cases", n)
 }

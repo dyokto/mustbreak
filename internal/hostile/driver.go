@@ -86,9 +86,24 @@ func (c Command) Connect(ctx context.Context, s *Server) Outcome {
 		return Outcome{Detail: fmt.Sprintf("client command stopped after %s", timeout), Output: out, TimedOut: true}
 	}
 	if err != nil {
-		return Outcome{Detail: fmt.Sprintf("client command: %v", err), Output: out}
+		detail := fmt.Sprintf("client command: %v", err)
+		if last := lastLine(out); last != "" {
+			detail += ": " + last
+		}
+		return Outcome{Detail: detail, Output: out}
 	}
 	return Outcome{OK: true, Detail: "client command exited 0", Output: out}
+}
+
+// lastLine is the last line of a command's output, cut to a readable length:
+// usually where it says why it failed.
+func lastLine(s string) string {
+	lines := strings.Split(strings.TrimSpace(s), "\n")
+	last := []rune(strings.TrimSpace(lines[len(lines)-1]))
+	if len(last) > 200 {
+		return string(last[:200]) + "..."
+	}
+	return string(last)
 }
 
 // Shell runs line with sh -c in its own process group, so a timeout kills
@@ -114,11 +129,10 @@ type Manual struct {
 	Out   io.Writer
 	Wait  time.Duration
 	Quiet time.Duration
-	Label string
 }
 
 func (m Manual) Connect(ctx context.Context, s *Server) Outcome {
-	fmt.Fprintf(m.Out, "%s: connect the client to %s (waiting up to %s)\n", m.Label, s.MCPURL(), m.Wait)
+	fmt.Fprintf(m.Out, "mustbreak: connect the client to %s (waiting up to %s)\n", s.MCPURL(), m.Wait)
 	deadline := time.Now().Add(m.Wait)
 	quiet := m.Quiet
 	if quiet == 0 {

@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -42,6 +44,14 @@ func TestUsageErrors(t *testing.T) {
 		{"pdp", "--url", "http://127.0.0.1:1", "--case", "MB-05"},
 		{"pdp", "--url", "http://127.0.0.1:1", "--case", "MB-99"},
 		{"pdp", "--url", "http://127.0.0.1:1", "--fail-on", "high"},
+		{"as", "--issuer", "foo"},
+		{"as", "--issuer", "127.0.0.1:5556"},
+		{"rs", "--resource", "ftp://127.0.0.1/mcp"},
+		{"pdp", "--url", "http://"},
+		{"pdp", "--url", "http://127.0.0.1:1", "--report", "/nonexistent/dir/r.md"},
+		{"client", "--run", "true", "--login-url", "http://127.0.0.1:1"},
+		{"list", "--role", "proxy"},
+		{"list", "--case", "MB-99"},
 	} {
 		if _, err := execute(args...); err == nil || errors.Is(err, errThreshold) {
 			t.Errorf("%v: got %v, want a usage error", args, err)
@@ -75,5 +85,47 @@ func TestFailOn(t *testing.T) {
 	// An unreachable target cannot be vouched for.
 	if _, err := execute("pdp", "--url", "http://127.0.0.1:1", "--fail-on", "must"); !errors.Is(err, errThreshold) {
 		t.Fatalf("unreachable PDP: got %v, want the threshold", err)
+	}
+}
+
+// A run in which every case was skipped must not look like a clean one.
+func TestFailOnNothingRan(t *testing.T) {
+	rs := fixture.NewRS(fixture.NewTokenAS(), fixture.RSVuln{})
+	defer rs.Close()
+	defer rs.AS.Close()
+	args := []string{"rs", "--resource", rs.Resource(), "--case", "MB-03,MB-18"}
+	if out, err := execute(args...); err != nil || !strings.Contains(out, "2 skip") {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if out, err := execute(append(args, "--fail-on", "must")...); !errors.Is(err, errThreshold) || !strings.Contains(out, "was skipped") {
+		t.Fatalf("got %v, want the threshold\n%s", err, out)
+	}
+}
+
+func TestListRole(t *testing.T) {
+	out, err := execute("list", "--role", "pdp")
+	if err != nil || !strings.HasPrefix(out, "MB-20") || strings.Contains(out, "MB-01") {
+		t.Fatalf("%v\n%s", err, out)
+	}
+}
+
+func TestReportFile(t *testing.T) {
+	bad := fixture.NewPDP(fixture.PDPVuln{EvaluateIncomplete: true})
+	defer bad.Close()
+	file := filepath.Join(t.TempDir(), "report.md")
+	// Written also when --fail-on trips: that is when it is needed.
+	if _, err := execute("pdp", "--url", bad.URL(), "--report", file, "--fail-on", "must"); !errors.Is(err, errThreshold) {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(file)
+	if err != nil || !strings.Contains(string(b), "#### MB-20") {
+		t.Fatalf("%v\n%s", err, b)
+	}
+}
+
+func TestClientCommandFailureIsShown(t *testing.T) {
+	out, err := execute("client", "--listen", "127.0.0.1:0", "--wait", "1ms", "--case", "MB-01", "--run", "echo no such option >&2; exit 3")
+	if err != nil || !strings.Contains(out, "exit status 3: no such option") {
+		t.Fatalf("%v\n%s", err, out)
 	}
 }

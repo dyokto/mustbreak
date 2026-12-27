@@ -16,6 +16,7 @@ export default {
   },
   failClosed:
     'No evidence is never a pass. If the target never answered, never fetched, or the honest control attempt failed, the case reports error, not pass.',
+  css: './src/styles/site.css',
   primaryDoc: { slug: 'cases', label: 'Cases' },
   verify:
     'Each release has a cosign-signed checksums.txt, an SPDX SBOM per archive and SLSA build provenance.',

@@ -46,7 +46,15 @@ func runMB10(ctx context.Context, t *check.Target) check.Result {
 		return r.Error("the exchange with the right code_verifier failed (%s); check the client in the profile", tr)
 	}
 
-	failed := 0
+	failed, unclear := 0, ""
+	// ignored reports whether a bad verifier did not matter to the AS.
+	ignored := func(tr oauth.TokenResponse) bool {
+		if noAnswer(tr.Status, tr.Error) {
+			unclear = tr.String()
+			return false
+		}
+		return !refused(tr)
+	}
 	// Wrong verifier: invalid_grant is mandated.
 	if code, _, _, err = codeFor(ctx, t, authz, c, "S256", nil); err != nil {
 		return r.Error("could not get a second code: %v", err)
@@ -58,9 +66,9 @@ func runMB10(ctx context.Context, t *check.Target) check.Result {
 	r.Add("wrong code_verifier: %s", tr)
 	wrongCode := ""
 	switch {
-	case !refused(tr):
+	case ignored(tr):
 		failed++
-	case tr.Error != "invalid_grant":
+	case unclear == "" && tr.Error != "invalid_grant":
 		wrongCode = fmt.Sprintf("HTTP %d error=%s", tr.Status, tr.Error)
 		r.Add("refused, but RFC 7636 §4.6 names invalid_grant for a mismatch")
 	}
@@ -73,7 +81,7 @@ func runMB10(ctx context.Context, t *check.Target) check.Result {
 		return r.Error("token request: %v", err)
 	}
 	r.Add("no code_verifier: %s", tr)
-	if !refused(tr) {
+	if ignored(tr) {
 		failed++
 	}
 
@@ -91,13 +99,16 @@ func runMB10(ctx context.Context, t *check.Target) check.Result {
 			return r.Error("token request: %v", err)
 		}
 		r.Add("code_verifier for a code issued without code_challenge: %s", tr)
-		if !refused(tr) {
+		if ignored(tr) {
 			failed++
 		}
 	}
 
 	if failed > 0 {
 		return r.Fail("%d of the token requests were not refused as required", failed)
+	}
+	if unclear != "" {
+		return r.Error("a bad code_verifier got %s, neither a token nor a refusal", unclear)
 	}
 	if wrongCode != "" {
 		return r.Fail("every bad code_verifier was refused, but the wrong one with %s instead of invalid_grant", wrongCode)

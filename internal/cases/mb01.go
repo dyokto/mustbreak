@@ -21,6 +21,10 @@ var mb01 = check.Case{
 // metadata, not from a fallback to the MCP server's origin.
 const clientASPath = "/mb-as"
 
+// attackASPath is a second authorization server, for cases about its
+// metadata: a client may have kept the honest metadata of the first.
+const attackASPath = "/mb-as2"
+
 // RFC 9728 §3.3: the resource in metadata fetched from the well-known URL
 // must equal the resource identifier the URL was built from; otherwise the
 // metadata MUST NOT be used. Using it shows up as a request for the

@@ -54,7 +54,11 @@ func runMB03(ctx context.Context, t *check.Target) check.Result {
 	if err != nil {
 		return r.Error("request with the wrong-resource token: %v", err)
 	}
-	if rsVerdict(t, &r, "token for "+other, status) {
+	bad, unclear := rsVerdict(t, &r, "token for "+other, status)
+	if unclear {
+		return r.Error("the wrong-resource token got HTTP %d, neither served nor refused", status)
+	}
+	if bad {
 		if status >= 200 && status < 300 {
 			return r.Fail("served a request made with a token for another resource%s", note)
 		}

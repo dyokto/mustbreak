@@ -1,4 +1,6 @@
+<!-- site:skip -->
 <img src="https://raw.githubusercontent.com/dyokto/.github/main/assets/projects/mustbreak.png" width="96" alt="mustbreak">
+<!-- /site:skip -->
 
 # mustbreak
 
@@ -37,7 +39,7 @@ Keep all four counts in CI summaries. The JSON report uses `mustbreak.results/v1
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="demo/demo-dark.gif">
-  <img alt="mustbreak list prints all 33 cases with their role and spec level. mustbreak as runs MB-09, MB-10 and MB-11 against a deliberately broken local authorization server: all three FAIL, with the requests that got through; against the fixed server all three PASS. mustbreak pdp then fails a local AuthZEN PDP that evaluates incomplete requests and passes one that answers them with 400." src="demo/demo-light.gif" width="800">
+  <img alt="mustbreak list --role rs prints the 16 resource server cases with their spec level. mustbreak as runs MB-09, MB-10 and MB-11 against a deliberately broken local authorization server: all three FAIL, with the requests that got through; against the fixed server all three PASS. mustbreak pdp then fails a local AuthZEN PDP that evaluates incomplete requests and passes one that answers them with 400." src="demo/demo-light.gif" width="800">
 </picture>
 
 > [!IMPORTANT]
@@ -61,11 +63,11 @@ Conformance suites check that an implementation does what the spec describes. mu
 
 | Target | Cases | What gets sent |
 | --- | --- | --- |
-| OAuth / OIDC authorization server | 14 | PKCE downgrades, inexact `redirect_uri`, hostile Client ID Metadata Documents (private addresses, redirects, 404, oversize, wrong `client_id`), ID-JAGs that are expired, replayed or for another AS, plain-http registration |
-| MCP server / resource server | 3 | A token for another resource, `alg: none` and HS256 key confusion, token passthrough to an upstream API |
+| OAuth / OIDC authorization server | 18 | PKCE downgrades, inexact `redirect_uri`, a code redeemed twice or by another client, a refresh token replayed or used by another client, hostile Client ID Metadata Documents (private addresses, redirects, 404, oversize, wrong `client_id`), ID-JAGs that are expired, replayed or for another AS, plain-http registration |
+| MCP server / resource server | 7 | A request from another web origin (DNS rebinding), headers that contradict the body, a token for another resource, a garbage, altered or expired token, `alg: none` and HS256 key confusion, a token in the query string, token passthrough to an upstream API |
 | Workload that takes WIMSE credentials | 5 | A WIT without proof of possession, a WPT made for another hop, a WIT that is expired, from another issuer or trust domain, or names a user |
 | MCP gateway with an AuthZEN PDP (COAZ-MCP) | 4, not asserted | Calls the PDP cannot tie to one MCP server, a server that claims to be another |
-| MCP client, OAuth web client | 6 | Metadata for another resource, metadata that names another authorization server (does the client secret go there?), a swapped authorization response (login CSRF), a wrong `iss`, a UserInfo `sub` that is not the ID Token's |
+| MCP client, OAuth web client | 8 | Metadata for another resource, authorization server metadata with another `issuer` or without PKCE support, metadata that names another authorization server (does the client secret go there?), a swapped authorization response (login CSRF), a wrong `iss`, a UserInfo `sub` that is not the ID Token's |
 | AuthZEN PDP | 1 | Requests missing a required attribute, a batch with a broken item |
 
 <picture>
@@ -87,7 +89,7 @@ CI runs the cases against 10 open-source implementations, 13 builds in all, on e
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/results-dark.svg">
-  <img alt="Grid of e2e results, one row per case and one column per implementation. Authorization servers: Keycloak 26.8.2 and nightly, rauthy 0.38.2, ferriskey 0.12.0, ZITADEL v4.21.0, dex v2.46.1 and master. MCP server: FastMCP 4.2.7 and main. Clients: go-sdk v1.9.0 and oauth2-proxy v7.15.6. AuthZEN PDPs: opa-authzen-plugin 0.13.0 and OpenFGA v1.23.0. The full list of statuses is in docs/interop.md." src="docs/img/results-light.svg" width="100%">
+  <img alt="Grid of e2e results, one row per case and one column per implementation. Authorization servers: Keycloak 26.8.2 and nightly, rauthy 0.38.2, ferriskey 0.12.0, ZITADEL v4.21.0, dex v2.46.1 and master. MCP server: FastMCP 4.2.7 and 4.2.11. Clients: go-sdk v1.9.0 and oauth2-proxy v7.15.6. AuthZEN PDPs: opa-authzen-plugin 0.13.0 and OpenFGA v1.23.0. The full list of statuses is in docs/interop.md." src="docs/img/results-light.svg" width="100%">
 </picture>
 
 How each target is set up, every status, and the notes behind each fail: [docs/interop.md](docs/interop.md).
@@ -98,7 +100,7 @@ Reported from mustbreak runs:
 
 | Status | Project | Case | What happened |
 | --- | --- | --- | --- |
-| **fixed** on main | FastMCP 4.2.7 | MB-04 | A proxy with auth forwards the client's `Authorization` header to its backend ([fastmcp#7088](https://github.com/PrefectHQ/fastmcp/issues/7088), fix [#7156](https://github.com/PrefectHQ/fastmcp/pull/7156)) |
+| **fixed** in 4.2.8 | FastMCP 4.2.7 | MB-04 | A proxy with auth forwards the client's `Authorization` header to its backend ([fastmcp#7088](https://github.com/PrefectHQ/fastmcp/issues/7088), fix [#7156](https://github.com/PrefectHQ/fastmcp/pull/7156)) |
 | **fixed** in 0.38.1 | rauthy 0.38.0 | MB-10 | A wrong `code_verifier` gets 401 `Unauthorized` instead of `invalid_grant` ([rauthy#2055](https://github.com/sebadob/rauthy/issues/2055), fix [#2056](https://github.com/sebadob/rauthy/pull/2056)) |
 | open | ZITADEL v4.21.0 | MB-10 | Exchanges a code issued without `code_challenge` when a `code_verifier` is sent, a PKCE downgrade ([zitadel#13247](https://github.com/zitadel/zitadel/issues/13247)) |
 | open | Keycloak 26.8.2, nightly | MB-22, MB-23 | Shows its login page for Client ID Metadata Documents it must refuse ([keycloak#55829](https://github.com/keycloak/keycloak/issues/55829), [#55830](https://github.com/keycloak/keycloak/issues/55830)) |
@@ -110,6 +112,8 @@ The other fails in the grid were known before:
 | --- | --- | --- |
 | MB-05 | Keycloak 26.8.2 | Fetched a Client ID Metadata Document from a private address. Fixed for 27.0.0 ([keycloak#53812](https://github.com/keycloak/keycloak/issues/53812)); nightly passes |
 | MB-09 | Keycloak, ZITADEL, dex | PKCE is not required for public clients by default. Keycloak and dex pass once configured; ZITADEL has no setting ([zitadel#13049](https://github.com/zitadel/zitadel/issues/13049)) |
+| MB-34 | FastMCP 4.2.7 | Served a request with a foreign `Origin`. Fixed in [fastmcp#7193](https://github.com/PrefectHQ/fastmcp/pull/7193), released in 4.2.9 |
+| MB-41 | Keycloak 26.8.2, nightly | A public client's refresh token can be used again by default. Passes with "Revoke Refresh Token" on |
 | MB-22, MB-23 | rauthy, ferriskey | Requirements added in CIMD draft -03 (November 2026), newer than these releases |
 | MB-17 | dex v2.46.1 | Used UserInfo claims whose `sub` differs from the ID Token's (dex as an OIDC client). Fixed in [dexidp/dex#4828](https://github.com/dexidp/dex/pull/4828) |
 
@@ -122,7 +126,7 @@ Pick the subcommand by what you are testing:
 | You are testing | Command | mustbreak |
 | --- | --- | --- |
 | An OAuth / OIDC authorization server | `mustbreak as --issuer https://as.example --profile as.yaml` | sends forbidden requests |
-| An MCP server or other resource server | `mustbreak rs --resource https://mcp.example/mcp --profile rs.yaml` | sends forbidden tokens |
+| An MCP server or other resource server | `mustbreak rs --resource https://mcp.example/mcp` (`--profile rs.yaml` for the cases that need a token) | sends forbidden requests and tokens |
 | A workload that takes WIMSE credentials | `mustbreak rs --profile wimse.yaml --case MB-24,MB-25,MB-26,MB-27,MB-28` | issues the WIT and is the calling workload |
 | An MCP gateway that asks an AuthZEN PDP | `mustbreak rs --profile gateway.yaml --case MB-29,MB-30,MB-31,MB-32` | is the client, the PDP and the servers behind it |
 | An MCP client | `mustbreak client --run 'my-client connect {url}'` | is the hostile MCP server and AS; runs your client once per attempt |
@@ -134,8 +138,9 @@ Pick the subcommand by what you are testing:
 ```bash
 --case MB-05,MB-07     # run only these
 --profile dex.yaml     # target-specific setup: test clients, how to get a code or token
+--report report.md     # also write a Markdown report: what was sent, what came back, the spec section
 --json                 # machine-readable result (schema mustbreak.results/v1)
---fail-on must         # exit 2 if a MUST-level case fails or cannot run (must | should | any)
+--fail-on must         # exit 2 if a MUST-level case fails or cannot run, or if none ran (must | should | any)
 -v                     # print the evidence for every case
 --cacert ca.pem        # trust this CA for the target instead of the system roots
 --cert c.pem --key k.pem  # present a client certificate (mutual TLS)
@@ -156,13 +161,15 @@ A profile tells mustbreak how to drive the target: test clients, how to get a co
     args: as --profile .github/mustbreak.yaml --fail-on must
 ```
 
+Releases after v0.1.6 also put the Markdown report on the job summary; `summary: "false"` turns that off.
+
 ## Cases
 
-33 cases. Level is the strongest keyword the cited spec text uses. [docs/cases.md](docs/cases.md) has, for every case, the RFC or spec section it enforces, the refusal it expects, and the spec versions the sections were checked against.
+43 cases. Level is the strongest keyword the cited spec text uses. [docs/cases.md](docs/cases.md) has, for every case, the RFC or spec section it enforces, the refusal it expects, and the spec versions the sections were checked against.
 
-- [Authorization server](docs/cases.md#authorization-server-mustbreak-as) (`mustbreak as`), 14 cases: MB-05 to MB-11, MB-14 to MB-16, MB-19, MB-21 to MB-23
-- [Resource server / MCP server](docs/cases.md#resource-server--mcp-server-mustbreak-rs) (`mustbreak rs`), 12 cases: MB-03, MB-04, MB-18, MB-24 to MB-32
-- [Client](docs/cases.md#client-mustbreak-client) (`mustbreak client`), 6 cases: MB-01, MB-02, MB-12, MB-13, MB-17, MB-33
+- [Authorization server](docs/cases.md#authorization-server-mustbreak-as) (`mustbreak as`), 18 cases: MB-05 to MB-11, MB-14 to MB-16, MB-19, MB-21 to MB-23, MB-38 to MB-41
+- [Resource server / MCP server](docs/cases.md#resource-server--mcp-server-mustbreak-rs) (`mustbreak rs`), 16 cases: MB-03, MB-04, MB-18, MB-24 to MB-32, MB-34 to MB-37
+- [Client](docs/cases.md#client-mustbreak-client) (`mustbreak client`), 8 cases: MB-01, MB-02, MB-12, MB-13, MB-17, MB-33, MB-42, MB-43
 - [AuthZEN PDP](docs/cases.md#authzen-pdp-mustbreak-pdp) (`mustbreak pdp`), 1 case: MB-20
 
 The WIMSE and COAZ-MCP cases follow drafts:
@@ -181,7 +188,7 @@ The WIMSE and COAZ-MCP cases follow drafts:
 
 The undecided ones wait on [openid/authzen#830](https://github.com/openid/authzen/issues/830). They run, but report what would be a `pass` or `fail` as `skip`, and never trip `--fail-on`.
 
-Cases taken from fixes that already landed: MB-03 ([modelcontextprotocol/go-sdk#1388](https://github.com/modelcontextprotocol/go-sdk/pull/1388)), MB-12 ([GHSA-7g9f-57qp-jhgx](https://github.com/zalando/skipper/security/advisories/GHSA-7g9f-57qp-jhgx), zalando/skipper), MB-15 ([cloudflare/workers-oauth-provider#303](https://github.com/cloudflare/workers-oauth-provider/pull/303)), MB-17 ([dexidp/dex#4828](https://github.com/dexidp/dex/pull/4828)), MB-33 ([GHSA-vqqp-x5qm-5qp4](https://github.com/PrefectHQ/fastmcp/security/advisories/GHSA-vqqp-x5qm-5qp4), FastMCP).
+Cases taken from fixes that already landed: MB-03 ([modelcontextprotocol/go-sdk#1388](https://github.com/modelcontextprotocol/go-sdk/pull/1388)), MB-12 ([GHSA-7g9f-57qp-jhgx](https://github.com/zalando/skipper/security/advisories/GHSA-7g9f-57qp-jhgx), zalando/skipper), MB-15 ([cloudflare/workers-oauth-provider#303](https://github.com/cloudflare/workers-oauth-provider/pull/303)), MB-17 ([dexidp/dex#4828](https://github.com/dexidp/dex/pull/4828)), MB-33 ([GHSA-vqqp-x5qm-5qp4](https://github.com/PrefectHQ/fastmcp/security/advisories/GHSA-vqqp-x5qm-5qp4), FastMCP), MB-34 ([PrefectHQ/fastmcp#7193](https://github.com/PrefectHQ/fastmcp/pull/7193)).
 
 ## Contributing
 

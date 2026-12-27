@@ -111,6 +111,9 @@ func cimdRefusal(control, attack oauth.AuthzResult, redirect string) (refused, d
 	if attack.ReachedRedirect(redirect) {
 		return false, true
 	}
+	if noAnswer(attack.Walk.Status, "") {
+		return false, false
+	}
 	if control.RedirectedTo != "" {
 		return true, true
 	}

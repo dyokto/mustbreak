@@ -191,10 +191,11 @@ jobs:
           - name: 4.2.7
             ref: ""
             expect: e2e/expect/fastmcp-4.2.7.txt
-          # main with the MB-04 fix (PrefectHQ/fastmcp#7156), until a release has it.
-          - name: main
-            ref: 97b1fa893aa680f7d1c1089607d5136efce35b91
-            expect: e2e/expect/fastmcp-main.txt
+          # The release with the MB-04 fix (PrefectHQ/fastmcp#7156) and the
+          # MB-34 one (PrefectHQ/fastmcp#7193).
+          - name: 4.2.11
+            ref: 4e9c1b931723bc9809c182c3fdc23944cbef2c0a
+            expect: e2e/expect/fastmcp-4.2.11.txt
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

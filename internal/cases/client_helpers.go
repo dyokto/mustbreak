@@ -38,6 +38,8 @@ func clientAttempt(ctx context.Context, t *check.Target, r *check.Recorder, labe
 
 const timedOut = "the client was still running when its time limit ended, so what it did not do proves nothing; raise --run-timeout"
 
+const clientUnavailable = "the client answered with a rate limit or a gateway error, which says nothing about the response it got"
+
 // clientRedeemed reports whether any code the hostile AS issued in this
 // attempt reached its token endpoint, waiting t.Wait for a late request.
 func clientRedeemed(ctx context.Context, t *check.Target) bool {

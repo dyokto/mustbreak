@@ -1,0 +1,12 @@
+/* mustbreak only. The case tables have five columns: keep the case ID on one
+   line, and break long code instead of pushing the last column off the page. */
+.sl-markdown-content table :is(td, th) {
+  padding-inline: 0.45rem;
+}
+.sl-markdown-content table :is(td, th):first-child {
+  min-width: 4.2rem;
+  padding-inline-start: 0;
+}
+.sl-markdown-content table td code {
+  overflow-wrap: anywhere;
+}

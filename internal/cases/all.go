@@ -15,7 +15,8 @@ func All() []check.Case {
 		mb01, mb02, mb03, mb04, mb05, mb06, mb07, mb08, mb09, mb10,
 		mb11, mb12, mb13, mb14, mb15, mb16, mb17, mb18, mb19, mb20,
 		mb21, mb22, mb23, mb24, mb25, mb26, mb27, mb28, mb29, mb30,
-		mb31, mb32, mb33,
+		mb31, mb32, mb33, mb34, mb35, mb36, mb37, mb38, mb39, mb40,
+		mb41, mb42, mb43,
 	}
 }
 
@@ -32,27 +33,33 @@ func Select(role check.Role, ids []string) ([]check.Case, error) {
 		}
 		return out, nil
 	}
-	byID := map[string]check.Case{}
-	for _, c := range all {
-		byID[c.ID] = c
+	out, err := Find(ids)
+	if err != nil {
+		return nil, err
 	}
+	for _, c := range out {
+		if c.Role != role {
+			return nil, fmt.Errorf("--case: %s is a case for %q, not %q; run mustbreak %s", c.ID, c.Role, role, c.Role)
+		}
+	}
+	return out, nil
+}
+
+// Find returns the cases with ids, whatever their role, in ID order.
+func Find(ids []string) ([]check.Case, error) {
 	want := map[string]bool{}
 	for _, id := range ids {
-		id = normalize(id)
-		c, ok := byID[id]
-		if !ok {
-			return nil, fmt.Errorf("--case: unknown case %q", id)
-		}
-		if c.Role != role {
-			return nil, fmt.Errorf("--case: %s is a %s case, not %s", id, c.Role, role)
-		}
-		want[id] = true
+		want[normalize(id)] = true
 	}
 	var out []check.Case
-	for _, c := range all {
+	for _, c := range All() {
 		if want[c.ID] {
 			out = append(out, c)
+			delete(want, c.ID)
 		}
+	}
+	for id := range want {
+		return nil, fmt.Errorf("--case: unknown case %q; see mustbreak list", id)
 	}
 	return out, nil
 }

@@ -86,6 +86,11 @@ func Discover(ctx context.Context, hc *http.Client, issuer string) (Metadata, er
 		}
 		if err == nil {
 			err = fmt.Errorf("GET %s: HTTP %d", u, status)
+			// The document is there but not now. The other one may lack fields
+			// a case reads, and would turn an outage into a skip.
+			if status == http.StatusTooManyRequests || status == http.StatusServiceUnavailable {
+				return nil, err
+			}
 		}
 		lastErr = err
 	}
@@ -123,7 +128,9 @@ type TokenResponse struct {
 	Description string
 	AccessToken string
 	IDToken     string
-	Raw         map[string]any
+	// RefreshToken is "" when none was issued.
+	RefreshToken string
+	Raw          map[string]any
 }
 
 func (t TokenResponse) String() string {
@@ -184,6 +191,7 @@ func Token(ctx context.Context, hc *http.Client, endpoint string, auth ClientAut
 	out.Description, _ = out.Raw["error_description"].(string)
 	out.AccessToken, _ = out.Raw["access_token"].(string)
 	out.IDToken, _ = out.Raw["id_token"].(string)
+	out.RefreshToken, _ = out.Raw["refresh_token"].(string)
 	return out, nil
 }
 

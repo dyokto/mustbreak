@@ -1,3 +1,7 @@
 MB-03 pass
 MB-04 fail
 MB-18 pass
+MB-34 fail
+MB-35 pass
+MB-36 pass
+MB-37 pass

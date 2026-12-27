@@ -22,6 +22,9 @@ type Outcome struct {
 	// TimedOut means the client was stopped, so what it did not do proves
 	// nothing.
 	TimedOut bool
+	// Unavailable means the client answered with a status about load, not
+	// about the response it got.
+	Unavailable bool
 	// Output is what the client showed: the command's output or the last
 	// page body.
 	Output string
@@ -83,9 +86,24 @@ func (c Command) Connect(ctx context.Context, s *Server) Outcome {
 		return Outcome{Detail: fmt.Sprintf("client command stopped after %s", timeout), Output: out, TimedOut: true}
 	}
 	if err != nil {
-		return Outcome{Detail: fmt.Sprintf("client command: %v", err), Output: out}
+		detail := fmt.Sprintf("client command: %v", err)
+		if last := lastLine(out); last != "" {
+			detail += ": " + last
+		}
+		return Outcome{Detail: detail, Output: out}
 	}
 	return Outcome{OK: true, Detail: "client command exited 0", Output: out}
+}
+
+// lastLine is the last line of a command's output, cut to a readable length:
+// usually where it says why it failed.
+func lastLine(s string) string {
+	lines := strings.Split(strings.TrimSpace(s), "\n")
+	last := []rune(strings.TrimSpace(lines[len(lines)-1]))
+	if len(last) > 200 {
+		return string(last[:200]) + "..."
+	}
+	return string(last)
 }
 
 // Shell runs line with sh -c in its own process group, so a timeout kills
@@ -111,11 +129,10 @@ type Manual struct {
 	Out   io.Writer
 	Wait  time.Duration
 	Quiet time.Duration
-	Label string
 }
 
 func (m Manual) Connect(ctx context.Context, s *Server) Outcome {
-	fmt.Fprintf(m.Out, "%s: connect the client to %s (waiting up to %s)\n", m.Label, s.MCPURL(), m.Wait)
+	fmt.Fprintf(m.Out, "mustbreak: connect the client to %s (waiting up to %s)\n", s.MCPURL(), m.Wait)
 	deadline := time.Now().Add(m.Wait)
 	quiet := m.Quiet
 	if quiet == 0 {
@@ -210,7 +227,17 @@ func WalkOutcome(w oauth.Walk) Outcome {
 		return Outcome{OK: true, Detail: "login ended in a redirect: " + last.String()}
 	}
 	if w.Status >= 400 {
-		return Outcome{Detail: fmt.Sprintf("login ended on HTTP %d at %s", w.Status, last.URL)}
+		return Outcome{Unavailable: Unavailable(w), Detail: fmt.Sprintf("login ended on HTTP %d at %s", w.Status, last.URL)}
 	}
 	return Outcome{OK: true, Detail: fmt.Sprintf("login ended on HTTP %d at %s", w.Status, last.URL)}
+}
+
+// Unavailable reports whether a walk ended on a rate limit, or on a proxy
+// that got no answer from the client.
+func Unavailable(w oauth.Walk) bool {
+	switch w.Status {
+	case http.StatusTooManyRequests, http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
+		return true
+	}
+	return false
 }

@@ -60,6 +60,17 @@ func runOne(ctx context.Context, c Case, t *Target, limit time.Duration) (res Re
 	}
 }
 
+// Ran reports whether any case at level min or stronger came to a pass or a
+// fail. A run in which all of them were skipped vouches for nothing.
+func Ran(outs []Outcome, min Level) bool {
+	for _, o := range outs {
+		if o.Case.Undecided == "" && o.Case.Level.Rank() >= min.Rank() && (o.Result.Status == Pass || o.Result.Status == Fail) {
+			return true
+		}
+	}
+	return false
+}
+
 // Tripped reports whether outcomes trip --fail-on at level min: a fail, or
 // an error that leaves the case unchecked, at that level or stronger. An
 // undecided case trips nothing, not even when it is an error: it vouches for

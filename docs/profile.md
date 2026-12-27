@@ -20,7 +20,7 @@ registration: { initial_access_token: "..." }
 
 resource: https://mcp.example/mcp
 rs:
-  tokens: { valid: "...", other_resource: "..." }   # or fetched with client_credentials and `resource`
+  tokens: { valid: "...", other_resource: "...", expired: "..." }   # or fetched with client_credentials and `resource`, except `expired` (MB-36)
   upstream: { tool: fetch, arguments: { url: "https://mb.example/upstream" } }
   gateway:                         # an MCP gateway in front of mustbreak's two servers (MB-29 to MB-32)
     a: { id: "https://a.example/mcp", prefix: a_ }   # the identifier and tool name prefix the gateway uses

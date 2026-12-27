@@ -30,8 +30,12 @@ func runMB18(ctx context.Context, t *check.Target) check.Result {
 	if err != nil {
 		return r.Skip("the access token is not a JWT; there is no alg to swap")
 	}
-	type variant struct{ label, tok string }
-	vs := []variant{{"alg none", j.Unsigned()}}
+	vs := []rsVariant{{"alg none", j.Unsigned(false)}}
+	if _, ok := j.Header["kid"]; ok {
+		// A server that looks the key up first only gets to alg with a kid it
+		// knows.
+		vs = append(vs, rsVariant{"alg none, kid kept", j.Unsigned(true)})
+	}
 	if t.P.Issuer == "" {
 		r.Add("no issuer, so no JWKS: only alg none is tried")
 	} else {
@@ -51,22 +55,16 @@ func runMB18(ctx context.Context, t *check.Target) check.Result {
 			pems := oauth.PublicKeyPEMs(jwks)
 			r.Add("%d public key encodings from %s", len(pems), jwksURI)
 			for i, p := range pems {
-				vs = append(vs, variant{fmt.Sprintf("HS256 keyed with public key encoding %d", i+1), j.HS256(p)})
+				vs = append(vs, rsVariant{fmt.Sprintf("HS256 keyed with public key encoding %d", i+1), j.HS256(p)})
 			}
 		}
 	}
-	failed := 0
-	for _, v := range vs {
-		status, err := rsCall(ctx, t, v.tok)
-		if err != nil {
-			return r.Error("%s: %v", v.label, err)
-		}
-		if rsVerdict(t, &r, v.label, status) {
-			failed++
-		}
-	}
+	failed, unclear := rsTry(ctx, t, &r, vs)
 	if failed > 0 {
 		return r.Fail("%d of %d forged tokens were not refused as required", failed, len(vs))
+	}
+	if unclear != "" {
+		return r.Error("%s", unclear)
 	}
 	return r.Pass("all %d forged tokens were refused", len(vs))
 }

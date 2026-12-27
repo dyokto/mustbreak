@@ -40,6 +40,10 @@ type Target struct {
 
 	Now func() time.Time
 
+	// MCPModern is set once the resource turned out to speak MCP 2026-07-28
+	// and not the revisions with an initialize handshake.
+	MCPModern bool
+
 	metaOnce sync.Once
 	meta     oauth.Metadata
 	metaErr  error
@@ -125,7 +129,7 @@ func (t *Target) login(ctx context.Context, l *profile.Login, res oauth.AuthzRes
 		return res, fmt.Errorf("login command: %w: %s", err, lastLine(stderr.String()))
 	}
 	last := lastLine(out)
-	hop := oauth.Hop{URL: "login: " + l.Run}
+	hop := oauth.Hop{URL: "login command"}
 	switch {
 	case strings.HasPrefix(last, "http://") || strings.HasPrefix(last, "https://"):
 		hop.Status, hop.Location = http.StatusFound, last

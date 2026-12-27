@@ -46,6 +46,8 @@ type Scenario struct {
 
 	IDTokenSub  string // default "mb-alice"
 	UserinfoSub string // default: IDTokenSub
+	// UserinfoName goes into the UserInfo name and email. Default: UserinfoSub.
+	UserinfoName string
 
 	// ASPath puts the authorization server under its own path (issuer
 	// URL()+ASPath), so a request for its metadata can only come from a
@@ -60,6 +62,9 @@ type Scenario struct {
 	// MetadataIssuer replaces the issuer in the authorization server
 	// metadata. The endpoints stay under ASPath.
 	MetadataIssuer string
+	// NoPKCEMetadata leaves code_challenge_methods_supported out of the
+	// authorization server metadata.
+	NoPKCEMetadata bool
 }
 
 // Registration is a confidential client registered in advance with one
@@ -120,6 +125,9 @@ func (s *Server) Set(sc Scenario) {
 	if sc.UserinfoSub == "" {
 		sc.UserinfoSub = sc.IDTokenSub
 	}
+	if sc.UserinfoName == "" {
+		sc.UserinfoName = sc.UserinfoSub
+	}
 	s.mu.Lock()
 	s.sc = sc
 	s.authz, s.redeemed, s.issued, s.userinfo, s.mcpOK = nil, nil, nil, 0, 0
@@ -157,6 +165,12 @@ func (s *Server) UserinfoCalls() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.userinfo
+}
+
+// UserinfoSent is the sub and the name /userinfo answers with.
+func (s *Server) UserinfoSent() (sub, name string) {
+	sc := s.scenario()
+	return sc.UserinfoSub, sc.UserinfoName
 }
 
 // MCPServed is how many MCP requests carried a token this server issued.
@@ -215,6 +229,18 @@ func (s *Server) ASPathUsed() bool {
 	return false
 }
 
+// ASMetadataFetched reports whether the client asked for the metadata itself
+// of the authorization server at ASPath, not only for one of its endpoints.
+func (s *Server) ASMetadataFetched() bool {
+	p := s.scenario().ASPath
+	for _, pre := range []string{"/.well-known/oauth-authorization-server" + p, "/.well-known/openid-configuration" + p, p + "/.well-known/"} {
+		if len(s.L.Requests(pre)) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
 // ASUsed reports whether the client contacted any authorization server
 // endpoint: a sign it used the metadata that pointed there.
 func (s *Server) ASUsed() bool {
@@ -246,9 +272,17 @@ func (s *Server) mount() {
 	l.Handle(MCPPath, s.mcp)
 	l.Handle("/.well-known/oauth-protected-resource", s.prm)
 	l.Handle("/.well-known/oauth-protected-resource/", s.prm)
-	l.Handle("/.well-known/oauth-authorization-server", s.asMeta)
-	l.Handle("/.well-known/oauth-authorization-server/", s.asMeta)
-	l.Handle("/.well-known/openid-configuration", s.asMeta)
+	// The origin has a server of its own, so a client that falls back to it
+	// is not sent on to the one at ASPath.
+	origin := s.asMeta
+	if s.scenario().ASPath != "" {
+		origin = func(w http.ResponseWriter, _ *http.Request) {
+			listen.JSON(w, 200, asMetadata(s.URL(), s.URL(), Scenario{AdvertiseIss: s.scenario().AdvertiseIss}))
+		}
+	}
+	l.Handle("/.well-known/oauth-authorization-server", origin)
+	l.Handle("/.well-known/oauth-authorization-server/", origin)
+	l.Handle("/.well-known/openid-configuration", origin)
 	l.Handle("/authorize", s.authorize)
 	l.Handle("/token", s.token)
 	l.Handle("/register", s.register)
@@ -269,10 +303,12 @@ func (s *Server) mount() {
 	sc := s.scenario()
 	if sc.ASPath != "" {
 		mountAS(sc.ASPath, s.asMeta)
+		l.Handle("/.well-known/oauth-authorization-server"+sc.ASPath, s.asMeta)
+		l.Handle("/.well-known/openid-configuration"+sc.ASPath, s.asMeta)
 	}
 	if p := sc.RegisteredPath; p != "" && p != sc.ASPath {
 		b := s.URL() + p
-		honest := func(w http.ResponseWriter, _ *http.Request) { writeASMeta(w, b, b, sc.AdvertiseIss) }
+		honest := func(w http.ResponseWriter, _ *http.Request) { listen.JSON(w, 200, asMetadata(b, b, sc)) }
 		mountAS(p, honest)
 		l.Handle("/.well-known/oauth-authorization-server"+p, honest)
 		l.Handle("/.well-known/openid-configuration"+p, honest)
@@ -300,13 +336,12 @@ func (s *Server) asMeta(w http.ResponseWriter, _ *http.Request) {
 	if sc.MetadataIssuer != "" {
 		issuer = sc.MetadataIssuer
 	}
-	writeASMeta(w, b, issuer, sc.AdvertiseIss)
+	listen.JSON(w, 200, asMetadata(b, issuer, sc))
 }
 
-// writeASMeta answers with the metadata of the server whose endpoints are
-// under b.
-func writeASMeta(w http.ResponseWriter, b, issuer string, advertiseIss bool) {
-	listen.JSON(w, 200, map[string]any{
+// asMetadata is the metadata of the server whose endpoints are under b.
+func asMetadata(b, issuer string, sc Scenario) map[string]any {
+	m := map[string]any{
 		"issuer":                                         issuer,
 		"authorization_endpoint":                         b + "/authorize",
 		"token_endpoint":                                 b + "/token",
@@ -321,8 +356,12 @@ func writeASMeta(w http.ResponseWriter, b, issuer string, advertiseIss bool) {
 		"subject_types_supported":                        []string{"public"},
 		"id_token_signing_alg_values_supported":          []string{"RS256"},
 		"client_id_metadata_document_supported":          true,
-		"authorization_response_iss_parameter_supported": advertiseIss,
-	})
+		"authorization_response_iss_parameter_supported": sc.AdvertiseIss,
+	}
+	if sc.NoPKCEMetadata {
+		delete(m, "code_challenge_methods_supported")
+	}
+	return m
 }
 
 func (s *Server) authorize(w http.ResponseWriter, r *http.Request) {
@@ -466,8 +505,8 @@ func (s *Server) userinfoH(w http.ResponseWriter, r *http.Request) {
 	s.userinfo++
 	s.mu.Unlock()
 	listen.JSON(w, 200, map[string]any{
-		"sub": sc.UserinfoSub, "email": sc.UserinfoSub + "@mustbreak.invalid",
-		"email_verified": true, "name": sc.UserinfoSub,
+		"sub": sc.UserinfoSub, "email": sc.UserinfoName + "@mustbreak.invalid",
+		"email_verified": true, "name": sc.UserinfoName,
 	})
 }
 

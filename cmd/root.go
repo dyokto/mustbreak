@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"runtime/debug"
 	"strings"
 	"time"
 
@@ -25,7 +26,17 @@ import (
 	"github.com/dyokto/mustbreak/internal/report"
 )
 
-var version = "dev"
+// version is set by the release build. go install has no such flag, so there
+// it comes from the module version.
+var version = moduleVersion()
+
+func moduleVersion() string {
+	// A build in a checkout has no checksum, and its version is a guess.
+	if bi, ok := debug.ReadBuildInfo(); ok && bi.Main.Sum != "" {
+		return strings.TrimPrefix(bi.Main.Version, "v")
+	}
+	return "dev"
+}
 
 var errThreshold = errors.New("fail-on threshold reached")
 
@@ -41,6 +52,8 @@ type flags struct {
 	timeout  time.Duration
 	wait     time.Duration
 	verbose  bool
+	report   string
+	role     string
 
 	issuer   string
 	resource string
@@ -81,7 +94,8 @@ not own.`,
 	pf.StringSliceVar(&fl.cases, "case", nil, "run only these cases (MB-05,MB-07)")
 	pf.StringVar(&fl.profile, "profile", "", "target-specific setup (YAML)")
 	pf.BoolVar(&fl.json, "json", false, "print JSON")
-	pf.StringVar(&fl.failOn, "fail-on", "", "exit 2 if a case at this level or stronger fails or cannot run (must|should|any)")
+	pf.StringVar(&fl.failOn, "fail-on", "", "exit 2 if a case at this level or stronger fails or cannot run, or if none of them ran (must|should|any)")
+	pf.StringVar(&fl.report, "report", "", "also write a Markdown report to this file: the request and the answer behind every fail and error")
 	pf.BoolVar(&fl.insecure, "insecure", false, "do not verify the target's TLS certificate (local builds only)")
 	pf.StringVar(&fl.cacert, "cacert", "", "PEM CA bundle that the target's TLS certificate must chain to, instead of the system roots")
 	pf.StringVar(&fl.cert, "cert", "", "PEM client certificate to present to the target (mutual TLS); needs --key")
@@ -91,22 +105,30 @@ not own.`,
 	pf.BoolVarP(&fl.verbose, "verbose", "v", false, "print the evidence for every case, not only fails and errors")
 
 	list := &cobra.Command{
-		Use:   "list",
-		Short: "List every case, its role and spec level",
-		Args:  cobra.NoArgs,
+		Use:     "list",
+		Short:   "List every case, its role and spec level",
+		Args:    cobra.NoArgs,
+		Example: `  mustbreak list --role rs`,
 		RunE: func(c *cobra.Command, _ []string) error {
-			if fl.json {
-				return report.ListJSON(c.OutOrStdout(), cases.All())
+			all, err := listed(fl)
+			if err != nil {
+				return err
 			}
-			report.List(c.OutOrStdout(), cases.All())
+			if fl.json {
+				return report.ListJSON(c.OutOrStdout(), all)
+			}
+			report.List(c.OutOrStdout(), all)
 			return nil
 		},
 	}
+	list.Flags().StringVar(&fl.role, "role", "", "list only the cases for this role (as|rs|client|pdp)")
 
 	as := &cobra.Command{
 		Use:   "as",
 		Short: "Test an authorization server",
-		Args:  cobra.NoArgs,
+		Example: `  mustbreak as --profile mustbreak.yaml
+  mustbreak as --profile mustbreak.yaml --case MB-09,MB-11 -v`,
+		Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
 			return run(c.Context(), c.OutOrStdout(), c.ErrOrStderr(), check.RoleAS, fl)
 		},
@@ -116,7 +138,9 @@ not own.`,
 	rs := &cobra.Command{
 		Use:   "rs",
 		Short: "Test a resource server (an MCP server or gateway, a WIMSE workload, or any bearer-protected API)",
-		Args:  cobra.NoArgs,
+		Example: `  mustbreak rs --resource http://127.0.0.1:8000/mcp
+  mustbreak rs --profile mustbreak.yaml --fail-on must`,
+		Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
 			return run(c.Context(), c.OutOrStdout(), c.ErrOrStderr(), check.RoleRS, fl)
 		},
@@ -127,7 +151,9 @@ not own.`,
 	client := &cobra.Command{
 		Use:   "client",
 		Short: "Serve a hostile RS / AS / OP and test the client that connects to it",
-		Args:  cobra.NoArgs,
+		Example: `  mustbreak client --run 'my-client connect {url}'
+  mustbreak client --profile mustbreak.yaml --login-url http://127.0.0.1:4180/oauth2/start`,
+		Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
 			return run(c.Context(), c.OutOrStdout(), c.ErrOrStderr(), check.RoleClient, fl)
 		},
@@ -138,9 +164,10 @@ not own.`,
 	client.Flags().StringVar(&fl.loginURL, "login-url", "", "URL that starts a login at a web client; mustbreak acts as the browser")
 
 	pdp := &cobra.Command{
-		Use:   "pdp",
-		Short: "Test an AuthZEN policy decision point",
-		Args:  cobra.NoArgs,
+		Use:     "pdp",
+		Short:   "Test an AuthZEN policy decision point",
+		Example: `  mustbreak pdp --url http://127.0.0.1:8181 --fail-on must`,
+		Args:    cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
 			return run(c.Context(), c.OutOrStdout(), c.ErrOrStderr(), check.RolePDP, fl)
 		},
@@ -173,7 +200,22 @@ func run(ctx context.Context, w, errw io.Writer, role check.Role, fl flags) erro
 			return err
 		}
 	}
+	if fl.run != "" && fl.loginURL != "" {
+		return errors.New("client: --run and --login-url are two ways to drive the client; give one")
+	}
 	applyFlags(p, fl)
+	if err := checkURLs(role, p); err != nil {
+		return err
+	}
+	if fl.report != "" {
+		// Before the run, which can take minutes.
+		// Not truncated: a run that stops here leaves an older report alone.
+		f, err := os.OpenFile(fl.report, os.O_WRONLY|os.O_CREATE, 0o600)
+		if err != nil {
+			return fmt.Errorf("--report: %w", err)
+		}
+		_ = f.Close()
+	}
 
 	t, target, cleanup, err := setup(role, p, fl, errw)
 	if err != nil {
@@ -189,7 +231,7 @@ func run(ctx context.Context, w, errw io.Writer, role check.Role, fl flags) erro
 	var progress func(check.Outcome)
 	if !fl.json {
 		fmt.Fprintf(w, "mustbreak %s: %s %s\n\n", version, role, target)
-		progress = func(o check.Outcome) { report.Line(w, o, fl.verbose) }
+		progress = report.Lines(w, fl.verbose)
 	}
 	outs := check.Run(ctx, selected, t, limit, progress)
 	r := report.New(version, role, target, outs)
@@ -200,6 +242,11 @@ func run(ctx context.Context, w, errw io.Writer, role check.Role, fl flags) erro
 	} else {
 		report.Summary(w, r)
 	}
+	if fl.report != "" {
+		if err := os.WriteFile(fl.report, []byte(report.Markdown(r)), 0o600); err != nil {
+			return fmt.Errorf("--report: %w", err)
+		}
+	}
 	if fl.failOn != "" {
 		failed, unchecked := check.Tripped(outs, min)
 		if failed > 0 {
@@ -208,6 +255,55 @@ func run(ctx context.Context, w, errw io.Writer, role check.Role, fl flags) erro
 		if unchecked > 0 {
 			fmt.Fprintf(errw, "mustbreak: %d case(s) at or above %s could not run; --fail-on cannot vouch for them\n", unchecked, min)
 			return errThreshold
+		}
+		if !check.Ran(outs, min) {
+			fmt.Fprintf(errw, "mustbreak: every case at or above %s was skipped; --fail-on has nothing to vouch for\n", min)
+			return errThreshold
+		}
+	}
+	return nil
+}
+
+// listed is the cases list prints: all, or narrowed by --role and --case.
+func listed(fl flags) ([]check.Case, error) {
+	role := check.Role(fl.role)
+	switch role {
+	case "":
+		if len(fl.cases) > 0 {
+			return cases.Find(fl.cases)
+		}
+		return cases.All(), nil
+	case check.RoleAS, check.RoleRS, check.RoleClient, check.RolePDP:
+		return cases.Select(role, fl.cases)
+	}
+	return nil, fmt.Errorf("--role: want as, rs, client or pdp, got %q", fl.role)
+}
+
+// checkURLs refuses a target that is no URL, which would otherwise come back
+// as the same error from every case.
+func checkURLs(role check.Role, p *profile.Profile) error {
+	type field struct{ name, value string }
+	var fields []field
+	switch role {
+	case check.RoleAS:
+		fields = []field{{"issuer", p.Issuer}, {"public_url", p.PublicURL}, {"private_url", p.PrivateURL}}
+	case check.RoleRS:
+		fields = []field{{"issuer", p.Issuer}, {"resource", p.Resource}, {"public_url", p.PublicURL}}
+		if p.WIMSE != nil {
+			fields = append(fields, field{"wimse.url", p.WIMSE.URL})
+		}
+	case check.RoleClient:
+		fields = []field{{"login URL", p.Client.LoginURL}}
+	case check.RolePDP:
+		fields = []field{{"PDP URL", p.PDP.URL}}
+	}
+	for _, f := range fields {
+		if f.value == "" {
+			continue
+		}
+		u, err := url.Parse(f.value)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
+			return fmt.Errorf("%s: %s %q is not an http or https URL", role, f.name, f.value)
 		}
 	}
 	return nil
@@ -223,11 +319,12 @@ func applyFlags(p *profile.Profile, fl flags) {
 	if fl.listen != "" {
 		p.Listen = fl.listen
 	}
+	// A flag also replaces the other way to drive the client in the profile.
 	if fl.run != "" {
-		p.Client.Run = fl.run
+		p.Client.Run, p.Client.LoginURL = fl.run, ""
 	}
 	if fl.loginURL != "" {
-		p.Client.LoginURL = fl.loginURL
+		p.Client.LoginURL, p.Client.Run = fl.loginURL, ""
 	}
 	if fl.url != "" {
 		p.PDP.URL = fl.url

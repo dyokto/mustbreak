@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"strings"
 )
@@ -16,10 +17,20 @@ import (
 // ProtocolVersion is the revision mustbreak speaks.
 const ProtocolVersion = "2025-11-25"
 
+// ModernVersion is the first revision without an initialize handshake: every
+// request names its version and method in headers and in _meta.
+const ModernVersion = "2026-07-28"
+
 type Client struct {
-	HTTP      *http.Client
-	URL       string
-	Token     string
+	HTTP  *http.Client
+	URL   string
+	Token string
+	// Modern speaks ModernVersion instead of ProtocolVersion.
+	Modern bool
+	// Header is set on every request after the client's own headers, so it can
+	// replace one; an empty value removes it. Host replaces the Host header.
+	Header    map[string]string
+	Host      string
 	sessionID string
 	nextID    int
 }
@@ -47,6 +58,17 @@ func (r Response) String() string {
 // Call sends one request (or a notification when id is false) and reads the
 // reply from either a JSON body or the first matching SSE event.
 func (c *Client) Call(ctx context.Context, method string, params any, notify bool) (Response, error) {
+	if c.Modern {
+		p := map[string]any{"_meta": map[string]any{
+			"io.modelcontextprotocol/protocolVersion":    ModernVersion,
+			"io.modelcontextprotocol/clientInfo":         map[string]any{"name": "mustbreak", "version": "0"},
+			"io.modelcontextprotocol/clientCapabilities": map[string]any{},
+		}}
+		if m, ok := params.(map[string]any); ok {
+			maps.Copy(p, m)
+		}
+		params = p
+	}
 	msg := map[string]any{"jsonrpc": "2.0", "method": method}
 	if params != nil {
 		msg["params"] = params
@@ -64,13 +86,34 @@ func (c *Client) Call(ctx context.Context, method string, params any, notify boo
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json, text/event-stream")
-	req.Header.Set("MCP-Protocol-Version", ProtocolVersion)
+	if method != "initialize" {
+		// The version is not agreed on before that, and an older server refuses
+		// a header with one it does not know.
+		req.Header.Set("MCP-Protocol-Version", ProtocolVersion)
+	}
+	if c.Modern {
+		req.Header.Set("MCP-Protocol-Version", ModernVersion)
+		req.Header.Set("Mcp-Method", method)
+		if m, ok := params.(map[string]any); ok {
+			if name, ok := m["name"].(string); ok {
+				req.Header.Set("Mcp-Name", name)
+			}
+		}
+	}
 	if c.Token != "" {
 		req.Header.Set("Authorization", "Bearer "+c.Token)
 	}
 	if c.sessionID != "" {
 		req.Header.Set("Mcp-Session-Id", c.sessionID)
 	}
+	for k, v := range c.Header {
+		if v == "" {
+			req.Header.Del(k)
+		} else {
+			req.Header.Set(k, v)
+		}
+	}
+	req.Host = c.Host
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
 		return Response{}, err
@@ -81,7 +124,14 @@ func (c *Client) Call(ctx context.Context, method string, params any, notify boo
 		c.sessionID = sid
 	}
 	if notify || resp.StatusCode >= 300 {
-		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<20))
+		// A refusal may carry a JSON-RPC error; its code is worth showing.
+		b, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+		var rpc struct {
+			Error *RPCError `json:"error"`
+		}
+		if json.Unmarshal(b, &rpc) == nil {
+			out.Error = rpc.Error
+		}
 		return out, nil
 	}
 	var payload []byte
@@ -134,15 +184,24 @@ func firstEvent(r io.Reader, id int) ([]byte, error) {
 	return nil, fmt.Errorf("event stream ended without a reply to request %d", id)
 }
 
-// Initialize runs the initialize handshake and sends notifications/initialized
-// when it succeeds.
-func (c *Client) Initialize(ctx context.Context) (Response, error) {
-	r, err := c.Call(ctx, "initialize", map[string]any{
+// Hello is the first request of a session, without the notification that
+// completes the handshake: initialize, or server/discover for ModernVersion.
+func (c *Client) Hello(ctx context.Context) (Response, error) {
+	if c.Modern {
+		return c.Call(ctx, "server/discover", nil, false)
+	}
+	return c.Call(ctx, "initialize", map[string]any{
 		"protocolVersion": ProtocolVersion,
 		"capabilities":    map[string]any{},
 		"clientInfo":      map[string]any{"name": "mustbreak", "version": "0"},
 	}, false)
-	if err != nil || r.Status != http.StatusOK || r.Error != nil {
+}
+
+// Initialize gets a session ready for calls. ModernVersion has no handshake,
+// so there it only checks that the server answers.
+func (c *Client) Initialize(ctx context.Context) (Response, error) {
+	r, err := c.Hello(ctx)
+	if err != nil || c.Modern || r.Status != http.StatusOK || r.Error != nil {
 		return r, err
 	}
 	_, err = c.Call(ctx, "notifications/initialized", nil, true)

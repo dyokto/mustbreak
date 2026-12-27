@@ -116,6 +116,8 @@ type RS struct {
 type Tokens struct {
 	Valid         string `yaml:"valid"`
 	OtherResource string `yaml:"other_resource"`
+	// Expired is a token the resource accepted until it expired (MB-36).
+	Expired string `yaml:"expired"`
 }
 
 // Upstream configures MB-04: a tool that makes the server call an API, which

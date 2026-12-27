@@ -104,5 +104,8 @@ func clientMB12Browser(ctx context.Context, t *check.Target, r *check.Recorder, 
 	if clientCodeIssued(ctx, t, atk.Code) {
 		return r.Fail("the client exchanged the attacker's code in the victim's session")
 	}
+	if hostile.Unavailable(w) {
+		return r.Error(clientUnavailable)
+	}
 	return r.Pass("the attacker's code was not exchanged in the victim's session")
 }

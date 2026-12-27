@@ -34,7 +34,7 @@ func runMB14(ctx context.Context, t *check.Target) check.Result {
 		{"aud is another AS", idjagOtherAS},
 		{"aud is an array with this AS and another", []string{env.audience, idjagOtherAS}},
 	}
-	failed := 0
+	failed, unclear := 0, ""
 	for _, v := range variants {
 		c := env.claims(t.Time())
 		c["aud"] = v.aud
@@ -47,12 +47,19 @@ func runMB14(ctx context.Context, t *check.Target) check.Result {
 			return r.Error("token request: %v", err)
 		}
 		r.Add("%s: %s", v.label, tr)
+		if noAnswer(tr.Status, tr.Error) {
+			unclear = v.label + ": " + tr.String()
+			continue
+		}
 		if tr.OK() || tr.Error != "invalid_grant" {
 			failed++
 		}
 	}
 	if failed > 0 {
 		return r.Fail("%d of %d mis-addressed ID-JAGs were not refused with invalid_grant", failed, len(variants))
+	}
+	if unclear != "" {
+		return r.Error("neither a token nor a refusal for %s", unclear)
 	}
 	return r.Pass("both mis-addressed ID-JAGs were refused with invalid_grant")
 }

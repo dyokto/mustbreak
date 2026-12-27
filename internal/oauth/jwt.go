@@ -99,6 +99,11 @@ func (s *Signer) Sign(typ string, claims map[string]any) (string, error) {
 	if typ != "" {
 		h["typ"] = typ
 	}
+	return s.SignHeader(h, claims)
+}
+
+// SignHeader signs with the header as given, which has to name s.Alg().
+func (s *Signer) SignHeader(h, claims map[string]any) (string, error) {
 	input := encodeSegment(h) + "." + encodeSegment(claims)
 	sum := sha256.Sum256([]byte(input))
 	sig, err := s.Key.Sign(rand.Reader, sum[:], crypto.SHA256)
@@ -160,6 +165,7 @@ func encodeSegment(v any) string {
 type JWT struct {
 	Header map[string]any
 	Claims map[string]any
+	sig    string
 }
 
 // ParseUnverified splits and decodes a compact JWS without checking it.
@@ -168,7 +174,7 @@ func ParseUnverified(tok string) (*JWT, error) {
 	if len(parts) != 3 {
 		return nil, errors.New("not a compact JWS")
 	}
-	var j JWT
+	j := JWT{sig: parts[2]}
 	for i, dst := range []*map[string]any{&j.Header, &j.Claims} {
 		b, err := base64.RawURLEncoding.DecodeString(parts[i])
 		if err != nil {
@@ -199,12 +205,21 @@ func (j *JWT) Audiences() []string {
 }
 
 // Unsigned re-encodes the token with alg "none" and an empty signature
-// (RFC 7515 §A.5 / RFC 7519 §6).
-func (j *JWT) Unsigned() string {
+// (RFC 7515 §A.5 / RFC 7519 §6), with or without the kid it had.
+func (j *JWT) Unsigned(keepKid bool) string {
 	h := copyMap(j.Header)
-	delete(h, "kid")
+	if !keepKid {
+		delete(h, "kid")
+	}
 	h["alg"] = "none"
 	return encodeSegment(h) + "." + encodeSegment(j.Claims) + "."
+}
+
+// Altered sets one claim and keeps the signature, which no longer fits.
+func (j *JWT) Altered(claim string, v any) string {
+	c := copyMap(j.Claims)
+	c[claim] = v
+	return encodeSegment(j.Header) + "." + encodeSegment(c) + "." + j.sig
 }
 
 // HS256 re-signs the token with HMAC-SHA256 using secret as the key.

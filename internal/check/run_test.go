@@ -72,3 +72,21 @@ func TestRunDoesNotAssertUndecided(t *testing.T) {
 		t.Error("an undecided case tripped --fail-on")
 	}
 }
+
+func TestRan(t *testing.T) {
+	out := func(l Level, s Status) Outcome { return Outcome{Case: Case{Level: l}, Result: Result{Status: s}} }
+	for _, tt := range []struct {
+		name string
+		outs []Outcome
+		min  Level
+		want bool
+	}{
+		{"all skipped", []Outcome{out(MUST, Skip), out(SHOULD, Skip)}, SHOULD, false},
+		{"MUST ran, should asked", []Outcome{out(MUST, Pass), out(SHOULD, Skip)}, SHOULD, true},
+		{"only SHOULD ran, must asked", []Outcome{out(MUST, Skip), out(SHOULD, Pass)}, MUST, false},
+	} {
+		if got := Ran(tt.outs, tt.min); got != tt.want {
+			t.Errorf("%s: %v", tt.name, got)
+		}
+	}
+}

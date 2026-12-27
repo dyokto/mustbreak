@@ -8,7 +8,8 @@
     ],
     "enabled": true,
     "flows_enabled": [
-      "authorization_code"
+      "authorization_code",
+      "refresh_token"
     ],
     "scopes": [
       "openid",
@@ -26,7 +27,7 @@
     "access_token_alg": "RS256",
     "id_token_alg": "RS256",
     "auth_code_lifetime": 60,
-    "access_token_lifetime": 300
+    "access_token_lifetime": 60
   },
   {
     "id": "mb-confidential",
@@ -39,7 +40,8 @@
     ],
     "enabled": true,
     "flows_enabled": [
-      "authorization_code"
+      "authorization_code",
+      "refresh_token"
     ],
     "scopes": [
       "openid",
@@ -53,7 +55,7 @@
     "access_token_alg": "RS256",
     "id_token_alg": "RS256",
     "auth_code_lifetime": 60,
-    "access_token_lifetime": 300,
+    "access_token_lifetime": 60,
     "challenges": [
       "S256"
     ]

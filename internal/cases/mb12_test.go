@@ -24,3 +24,10 @@ func TestMB12(t *testing.T) {
 		{true, fixture.ClientVuln{GiveUpAfter: 1}, check.Error},
 	})
 }
+
+// A client stopped after the authorization response has not refused it.
+func TestMB12TimedOut(t *testing.T) {
+	tg := clientTarget(t, fixture.ClientVuln{NoPKCE: true}, false)
+	tg.Driver = &stoppedLate{Driver: tg.Driver}
+	expect(t, mb12, tg, check.Error)
+}

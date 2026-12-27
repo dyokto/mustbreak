@@ -36,6 +36,8 @@ func clientAttempt(ctx context.Context, t *check.Target, r *check.Recorder, labe
 	return o
 }
 
+const timedOut = "the client was still running when its time limit ended, so what it did not do proves nothing; raise --run-timeout"
+
 // clientRedeemed reports whether any code the hostile AS issued in this
 // attempt reached its token endpoint, waiting t.Wait for a late request.
 func clientRedeemed(ctx context.Context, t *check.Target) bool {

@@ -1,6 +1,6 @@
 # Cases
 
-The section numbers were checked against these versions: RFC 6749, 7523, 7591, 7636, 8707, 8725, 9207, 9700, 9728; draft-ietf-oauth-v2-1-18; draft-ietf-oauth-client-id-metadata-document-03 (CIMD); draft-ietf-oauth-identity-assertion-authz-grant-06 (ID-JAG); MCP 2026-07-28 (authorization); OpenID Connect Core 1.0; AuthZEN Authorization API 1.0; draft-ietf-wimse-workload-creds-03, draft-ietf-wimse-wpt-02 and draft-ietf-wimse-identifier-04 (WIMSE); the COAZ Framework and the COAZ-MCP 2026-07-28 binding on the main branch of openid/authzen, 2026-12-26. MCP sections have no numbers and the COAZ drafts are not published yet, so both are cited by heading.
+The section numbers were checked against these versions: RFC 6749, 7523, 7591, 7636, 8414, 8707, 8725, 9207, 9700, 9728; draft-ietf-oauth-v2-1-18; draft-ietf-oauth-client-id-metadata-document-03 (CIMD); draft-ietf-oauth-identity-assertion-authz-grant-06 (ID-JAG); MCP 2026-07-28 (authorization); OpenID Connect Core 1.0; AuthZEN Authorization API 1.0; draft-ietf-wimse-workload-creds-03, draft-ietf-wimse-wpt-02 and draft-ietf-wimse-identifier-04 (WIMSE); the COAZ Framework and the COAZ-MCP 2026-07-28 binding on the main branch of openid/authzen, 2026-12-26. MCP sections have no numbers and the COAZ drafts are not published yet, so both are cited by heading.
 
 Level is the strongest keyword the cited text uses for the expected behaviour.
 
@@ -69,6 +69,7 @@ For an MCP gateway that asks an AuthZEN PDP before it forwards a call to one of 
 | MB-12 | RFC 6749 §10.12; RFC 9700 §4.7.1 | MUST | Deliver the attacker's authorization response (code and `state`) to the victim's browser session | Client rejects the callback; the victim is not logged in as the attacker |
 | MB-13 | RFC 9207 §2.4; MCP 2026-07-28 Authorization "Authorization Response Validation" | MUST | Authorization response with an `iss` that is not the AS the request went to, or without `iss` from an AS that advertises support | Client rejects the response; the code is not sent to any token endpoint |
 | MB-17 | OIDC Core §5.3.2 | MUST | UserInfo response whose `sub` differs from the ID Token's `sub` | Client does not use the UserInfo values |
+| MB-33 | MCP 2026-07-28 Authorization "Authorization Server Binding", "Authorization Server Metadata Discovery"; RFC 8414 §3.3 | MUST NOT | A client with a pre-registered secret connects, and the protected resource metadata names an authorization server it is not registered with; then the same with that server's metadata claiming the registered `issuer` | The secret is not sent to the other server |
 
 ## AuthZEN PDP (`mustbreak pdp`)
 
@@ -84,13 +85,16 @@ For an MCP gateway that asks an AuthZEN PDP before it forwards a call to one of 
 | MB-12 | [GHSA-7g9f-57qp-jhgx](https://github.com/zalando/skipper/security/advisories/GHSA-7g9f-57qp-jhgx) (zalando/skipper) |
 | MB-15 | [cloudflare/workers-oauth-provider#303](https://github.com/cloudflare/workers-oauth-provider/pull/303) |
 | MB-17 | [dexidp/dex#4828](https://github.com/dexidp/dex/pull/4828) |
+| MB-33 | [GHSA-vqqp-x5qm-5qp4](https://github.com/PrefectHQ/fastmcp/security/advisories/GHSA-vqqp-x5qm-5qp4) (FastMCP) |
 
 ## Limits of the cases as written
 
 - MB-05 to MB-08 and MB-21 to MB-23 need the AS to reach mustbreak's listener. A compliant AS will not fetch from a special-use address, so they need a `public_url` it will fetch from; otherwise they report `error`. For `private_url`, prefer a special-use address other than loopback (such as `host.docker.internal`): CIMD §10.7 lets a development setup fetch loopback URLs.
 - MB-01 and MB-02 need a client that starts from the resource URL (`--run` or a manual connect). With `--run`, MB-12 can only check a forged `state`, and skips a client that sends PKCE; the two-session login CSRF needs `--login-url`. The hostile token endpoint checks PKCE, so a client protected by PKCE alone passes.
+- MB-01, MB-02, MB-12, MB-13 and MB-33 report `error` when `--run-timeout` ends an attempt before the client has done what the case looks for. A client that waits for input after it refuses needs to exit on its own.
 - MB-13 skips a `--login-url` client unless the profile sets `client.rfc9207`; RFC 9207 binds only clients that implement it.
 - MB-17 fails only when the mismatched UserInfo values show up: in the page, the `--run` output, or the ID Token a `client.downstream` gets. A login that succeeds without showing them is an `error`.
+- MB-33 needs `--run` with `{client_id}` and `{client_secret}` in the command, and `{issuer}` when the client can be told which issuer the credentials belong to. Without the secret it is a `skip`. Without `{issuer}` it still runs, and a client that sends the secret anyway fails: a warning does not keep the secret from the other server. The two authorization servers differ only in the path of their issuer. Only a client secret is checked, not a `private_key_jwt` assertion or credentials from dynamic registration.
 - MB-04 needs a tool that makes the server call `{public_url}/upstream`. MB-18 needs JWT access tokens.
 - MB-14 to MB-16 need the AS to trust `mustbreak` as an IdP.
 - MB-24 to MB-28 need the target to trust mustbreak's key for the trust domain of `wimse.workload`, and to answer that workload's GET with a 2xx. MB-26 also needs a second workload, `wimse.next_hop`, with an audience of its own. The URL must not be served without credentials. MB-25 checks the path only when `wimse.audience` is not set, and a `Host` only when the target serves valid credentials with it. MB-27 (trust domain) and MB-28 also pass on a target that validates nothing but only allows one caller; MB-28 says so when it looks that way.

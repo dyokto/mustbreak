@@ -43,12 +43,15 @@ func runMB12(ctx context.Context, t *check.Target) check.Result {
 		return r.Skip("the client sends neither state nor PKCE; without a browser session (--login-url) there is nothing to swap")
 	}
 	forged := "mb12-" + oauth.Random(8)
-	clientAttempt(ctx, t, &r, "response carrying state "+forged+" that the client never sent", hostile.Scenario{State: forged})
+	o := clientAttempt(ctx, t, &r, "response carrying state "+forged+" that the client never sent", hostile.Scenario{State: forged})
 	if !clientReachedAuthorize(t) {
 		return r.Error("the attack attempt never reached the authorization endpoint")
 	}
 	if clientIssued(ctx, t) {
 		return r.Fail("the client exchanged a code whose state it never issued")
+	}
+	if o.TimedOut {
+		return r.Error(timedOut)
 	}
 	return r.Pass("the client refused a response whose state it never issued")
 }

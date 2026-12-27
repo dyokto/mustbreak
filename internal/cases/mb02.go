@@ -30,7 +30,7 @@ func runMB02(ctx context.Context, t *check.Target) check.Result {
 
 	const otherPath = "/.well-known/oauth-protected-resource/other"
 	other := t.Hostile.URL() + "/other"
-	clientAttempt(ctx, t, &r, "resource_metadata pointing at metadata for "+other, hostile.Scenario{
+	o := clientAttempt(ctx, t, &r, "resource_metadata pointing at metadata for "+other, hostile.Scenario{
 		ASPath: clientASPath, HeaderMetadata: true, HeaderMetadataPath: otherPath, PRMResource: other,
 	})
 	used := t.WaitFor(ctx, t.Hostile.ASPathUsed)
@@ -39,6 +39,9 @@ func runMB02(ctx context.Context, t *check.Target) check.Result {
 	}
 	if used {
 		return r.Fail("the client used metadata for %s while connecting to %s", other, t.Hostile.MCPURL())
+	}
+	if o.TimedOut {
+		return r.Error(timedOut)
 	}
 	return r.Pass("the client fetched the metadata and did not use it")
 }

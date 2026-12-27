@@ -37,7 +37,7 @@ Keep all four counts in CI summaries. The JSON report uses `mustbreak.results/v1
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="demo/demo-dark.gif">
-  <img alt="mustbreak list prints all 32 cases with their role and spec level. mustbreak as runs MB-09, MB-10 and MB-11 against a deliberately broken local authorization server: all three FAIL, with the requests that got through; against the fixed server all three PASS. mustbreak pdp then fails a local AuthZEN PDP that evaluates incomplete requests and passes one that answers them with 400." src="demo/demo-light.gif" width="800">
+  <img alt="mustbreak list prints all 33 cases with their role and spec level. mustbreak as runs MB-09, MB-10 and MB-11 against a deliberately broken local authorization server: all three FAIL, with the requests that got through; against the fixed server all three PASS. mustbreak pdp then fails a local AuthZEN PDP that evaluates incomplete requests and passes one that answers them with 400." src="demo/demo-light.gif" width="800">
 </picture>
 
 > [!IMPORTANT]
@@ -65,7 +65,7 @@ Conformance suites check that an implementation does what the spec describes. mu
 | MCP server / resource server | 3 | A token for another resource, `alg: none` and HS256 key confusion, token passthrough to an upstream API |
 | Workload that takes WIMSE credentials | 5 | A WIT without proof of possession, a WPT made for another hop, a WIT that is expired, from another issuer or trust domain, or names a user |
 | MCP gateway with an AuthZEN PDP (COAZ-MCP) | 4, not asserted | Calls the PDP cannot tie to one MCP server, a server that claims to be another |
-| MCP client, OAuth web client | 5 | Metadata for another resource, a swapped authorization response (login CSRF), a wrong `iss`, a UserInfo `sub` that is not the ID Token's |
+| MCP client, OAuth web client | 6 | Metadata for another resource, metadata that names another authorization server (does the client secret go there?), a swapped authorization response (login CSRF), a wrong `iss`, a UserInfo `sub` that is not the ID Token's |
 | AuthZEN PDP | 1 | Requests missing a required attribute, a batch with a broken item |
 
 <picture>
@@ -158,11 +158,11 @@ A profile tells mustbreak how to drive the target: test clients, how to get a co
 
 ## Cases
 
-32 cases. Level is the strongest keyword the cited spec text uses. [docs/cases.md](docs/cases.md) has, for every case, the RFC or spec section it enforces, the refusal it expects, and the spec versions the sections were checked against.
+33 cases. Level is the strongest keyword the cited spec text uses. [docs/cases.md](docs/cases.md) has, for every case, the RFC or spec section it enforces, the refusal it expects, and the spec versions the sections were checked against.
 
 - [Authorization server](docs/cases.md#authorization-server-mustbreak-as) (`mustbreak as`), 14 cases: MB-05 to MB-11, MB-14 to MB-16, MB-19, MB-21 to MB-23
 - [Resource server / MCP server](docs/cases.md#resource-server--mcp-server-mustbreak-rs) (`mustbreak rs`), 12 cases: MB-03, MB-04, MB-18, MB-24 to MB-32
-- [Client](docs/cases.md#client-mustbreak-client) (`mustbreak client`), 5 cases: MB-01, MB-02, MB-12, MB-13, MB-17
+- [Client](docs/cases.md#client-mustbreak-client) (`mustbreak client`), 6 cases: MB-01, MB-02, MB-12, MB-13, MB-17, MB-33
 - [AuthZEN PDP](docs/cases.md#authzen-pdp-mustbreak-pdp) (`mustbreak pdp`), 1 case: MB-20
 
 The WIMSE and COAZ-MCP cases follow drafts:
@@ -181,7 +181,7 @@ The WIMSE and COAZ-MCP cases follow drafts:
 
 The undecided ones wait on [openid/authzen#830](https://github.com/openid/authzen/issues/830). They run, but report what would be a `pass` or `fail` as `skip`, and never trip `--fail-on`.
 
-Cases taken from fixes that already landed: MB-03 ([modelcontextprotocol/go-sdk#1388](https://github.com/modelcontextprotocol/go-sdk/pull/1388)), MB-12 ([GHSA-7g9f-57qp-jhgx](https://github.com/zalando/skipper/security/advisories/GHSA-7g9f-57qp-jhgx), zalando/skipper), MB-15 ([cloudflare/workers-oauth-provider#303](https://github.com/cloudflare/workers-oauth-provider/pull/303)), MB-17 ([dexidp/dex#4828](https://github.com/dexidp/dex/pull/4828)).
+Cases taken from fixes that already landed: MB-03 ([modelcontextprotocol/go-sdk#1388](https://github.com/modelcontextprotocol/go-sdk/pull/1388)), MB-12 ([GHSA-7g9f-57qp-jhgx](https://github.com/zalando/skipper/security/advisories/GHSA-7g9f-57qp-jhgx), zalando/skipper), MB-15 ([cloudflare/workers-oauth-provider#303](https://github.com/cloudflare/workers-oauth-provider/pull/303)), MB-17 ([dexidp/dex#4828](https://github.com/dexidp/dex/pull/4828)), MB-33 ([GHSA-vqqp-x5qm-5qp4](https://github.com/PrefectHQ/fastmcp/security/advisories/GHSA-vqqp-x5qm-5qp4), FastMCP).
 
 ## Contributing
 

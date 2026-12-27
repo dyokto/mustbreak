@@ -1,7 +1,8 @@
 // Command gosdk-client is the MCP client from the go-sdk auth example with
 // the browser replaced: it follows the authorization URL itself and hands the
 // redirect's code, state and iss back to the SDK. mustbreak runs it once per
-// attempt with the hostile MCP URL as the only argument.
+// attempt with the hostile MCP URL. With a client ID and secret it uses them
+// instead of dynamic registration, bound to the issuer when that is given.
 package main
 
 import (
@@ -43,26 +44,38 @@ func fetchCode(ctx context.Context, args *auth.AuthorizationArgs) (*auth.Authori
 }
 
 func main() {
-	if len(os.Args) != 2 {
-		log.Fatal("usage: gosdk-client <mcp-url>")
+	args := os.Args[1:]
+	if len(args) != 1 && len(args) != 3 && len(args) != 4 {
+		log.Fatal("usage: gosdk-client <mcp-url> [<client-id> <client-secret> [<issuer>]]")
 	}
-	h, err := auth.NewAuthorizationCodeHandler(&auth.AuthorizationCodeHandlerConfig{
+	cfg := &auth.AuthorizationCodeHandlerConfig{
 		RedirectURL:              redirectURL,
 		AuthorizationCodeFetcher: fetchCode,
-		DynamicClientRegistrationConfig: &auth.DynamicClientRegistrationConfig{
+	}
+	if len(args) == 1 {
+		cfg.DynamicClientRegistrationConfig = &auth.DynamicClientRegistrationConfig{
 			Metadata: &oauthex.ClientRegistrationMetadata{
 				ClientName:   "mustbreak e2e",
 				RedirectURIs: []string{redirectURL},
 			},
-		},
-	})
+		}
+	} else {
+		cfg.PreregisteredClient = &oauthex.ClientCredentials{
+			ClientID:         args[1],
+			ClientSecretAuth: &oauthex.ClientSecretAuth{ClientSecret: args[2]},
+		}
+		if len(args) == 4 {
+			cfg.PreregisteredClient.Issuer = args[3]
+		}
+	}
+	h, err := auth.NewAuthorizationCodeHandler(cfg)
 	if err != nil {
 		log.Fatal(err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	c := mcp.NewClient(&mcp.Implementation{Name: "mustbreak-e2e", Version: "0"}, nil)
-	s, err := c.Connect(ctx, &mcp.StreamableClientTransport{Endpoint: os.Args[1], OAuthHandler: h}, nil)
+	s, err := c.Connect(ctx, &mcp.StreamableClientTransport{Endpoint: args[0], OAuthHandler: h}, nil)
 	if err != nil {
 		log.Fatal(errors.Join(errors.New("connect"), err))
 	}

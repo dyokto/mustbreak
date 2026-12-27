@@ -150,17 +150,19 @@ func TestMB35ControlRefused(t *testing.T) {
 
 func TestMB35EachMismatch(t *testing.T) {
 	for _, tt := range []struct {
-		vuln   fixture.RSVuln
-		status int
-		want   check.Status
+		vuln         fixture.RSVuln
+		status, code int
+		want         check.Status
 	}{
-		{fixture.RSVuln{IgnoreVersionHeader: true}, 0, check.Fail},
-		{fixture.RSVuln{IgnoreMethodHeader: true}, 0, check.Fail},
-		{fixture.RSVuln{OptionalMethod: true}, 0, check.Fail},
-		{fixture.RSVuln{}, 422, check.Fail},
-		{fixture.RSVuln{}, 429, check.Error},
+		{fixture.RSVuln{IgnoreVersionHeader: true}, 0, 0, check.Fail},
+		{fixture.RSVuln{IgnoreMethodHeader: true}, 0, 0, check.Fail},
+		{fixture.RSVuln{OptionalMethod: true}, 0, 0, check.Fail},
+		{fixture.RSVuln{}, 422, 0, check.Fail},
+		{fixture.RSVuln{}, 400, -32600, check.Fail}, // "Missing session ID"
+		{fixture.RSVuln{}, 400, -32022, check.Pass},
+		{fixture.RSVuln{}, 429, 0, check.Error},
 	} {
-		p := openRS(t, tt.vuln, fixture.RSConfig{Modern: true, HeaderStatus: tt.status})
+		p := openRS(t, tt.vuln, fixture.RSConfig{Modern: true, HeaderStatus: tt.status, HeaderCode: tt.code})
 		expect(t, mb35, newTarget(t, p), tt.want)
 	}
 }

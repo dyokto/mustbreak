@@ -19,9 +19,15 @@ var mb35 = check.Case{
 	Run:   runMB35,
 }
 
+// JSON-RPC error codes of MCP 2026-07-28.
+const (
+	headerMismatch     = -32020
+	unsupportedVersion = -32022
+)
+
 // MCP 2026-07-28 "Server Validation": a server that processes the body MUST
 // reject a request whose headers do not match it, or that lacks a required
-// one, with 400. A gateway that decides on the header and a server that
+// one, with 400 and HeaderMismatch. A gateway that decides on the header and a server that
 // executes the body would otherwise see two different requests.
 func runMB35(ctx context.Context, t *check.Target) check.Result {
 	var r check.Recorder
@@ -69,7 +75,10 @@ func runMB35(ctx context.Context, t *check.Target) check.Result {
 		}
 		r.Add("%s: %s", v.label, resp)
 		switch {
-		case resp.Status == http.StatusBadRequest:
+		// Any other code refuses the request for something else, such as a
+		// missing session. An intermediary may leave the error out, and a server
+		// that dropped the older revision may say that instead.
+		case resp.Status == http.StatusBadRequest && (resp.Error == nil || resp.Error.Code == headerMismatch || resp.Error.Code == unsupportedVersion):
 		case resp.Status >= 200 && resp.Status < 300 && resp.Error == nil:
 			served++
 		case resp.Status >= 500 || resp.Status == http.StatusTooManyRequests:
@@ -82,7 +91,7 @@ func runMB35(ctx context.Context, t *check.Target) check.Result {
 		return r.Fail("%d of %d requests whose headers do not match the body were served", served, len(variants))
 	}
 	if wrong > 0 {
-		return r.Fail("%d of %d mismatches were refused, but not with the HTTP 400 required", wrong, len(variants))
+		return r.Fail("%d of %d mismatches were refused, but not with the HTTP 400 and JSON-RPC error %d required", wrong, len(variants), headerMismatch)
 	}
 	if unclear != "" {
 		return r.Error("the request with %s was neither served nor refused", unclear)

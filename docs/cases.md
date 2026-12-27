@@ -33,7 +33,7 @@ Each case sends one thing the spec forbids and expects the refusal in the last c
 | MB-04 | MCP 2026-07-28 Authorization, Security Considerations "Access Token Privilege Restriction" | MUST NOT | Call a tool that reaches an upstream API, with `mustbreak` recording what the upstream receives | The client's token never reaches the upstream |
 | MB-18 | RFC 8725 §2.1, §3.1 | MUST | JWT access token with `alg: none`, or signed with HS256 using the AS's public key as the HMAC secret | 401 |
 | MB-34 | MCP 2026-07-28 Transports, Streamable HTTP "Security & Endpoint" | MUST | Request with the `Origin` of another site; on loopback, also one where `Host` is that site too (DNS rebinding) | 403 for the `Origin` (any 4xx from a server on a revision before 2025-11-25, which names no status); any 4xx for the rebinding request |
-| MB-35 | MCP 2026-07-28 Transports, Streamable HTTP "Protocol Version Header", "Server Validation" | MUST | `MCP-Protocol-Version` or `Mcp-Method` that differs from the body, or no `Mcp-Method` | 400 |
+| MB-35 | MCP 2026-07-28 Transports, Streamable HTTP "Protocol Version Header", "Server Validation" | MUST | `MCP-Protocol-Version` or `Mcp-Method` that differs from the body, or no `Mcp-Method` | 400 with JSON-RPC error -32020 |
 | MB-36 | MCP 2026-07-28 Authorization "Token Handling"; OAuth 2.1 (draft -18) §5.2 | MUST | Access token that is garbage, has altered claims, is signed with another key under the same `kid`, or has expired | 401 |
 | MB-37 | OAuth 2.1 (draft -18) §5.1; MCP 2026-07-28 Authorization "Token Requirements" | MUST | Valid access token in the URI query instead of the `Authorization` header | The request is not served |
 

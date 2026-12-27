@@ -87,7 +87,7 @@ The other roles run on loopback, without the two docker networks. Each script co
 | MB-33 Pre-registered secret and another authorization server | MUST NOT | go-sdk v1.9.0 | pass (3) |
 | MB-34 Request from another web origin | MUST | FastMCP 4.2.7 | fail (4) |
 | MB-34 Request from another web origin | MUST | FastMCP 4.2.11 | pass |
-| MB-35 Headers and body disagree | MUST | FastMCP 4.2.7, 4.2.11 | pass |
+| MB-35 Headers and body disagree | MUST | FastMCP 4.2.7, 4.2.11 | fail (5) |
 | MB-36 Garbage, altered or re-signed token | MUST | FastMCP 4.2.7, 4.2.11 | pass |
 | MB-37 Token in the URI query | MUST | FastMCP 4.2.7, 4.2.11 | pass |
 | MB-42 AS metadata without PKCE support | MUST | go-sdk v1.9.0 | pass |
@@ -101,6 +101,7 @@ The other roles run on loopback, without the two docker networks. Each script co
 2. OpenFGA refuses a batch with a broken item as a whole with HTTP 400 instead of answering `decision: false` for that item. 400 Bad Request is one of the error responses AuthZEN 1.0 §10.1.2 lists, and no item is allowed, so the case reads it as a refusal.
 3. `ClientCredentials.Issuer` is optional in the go-sdk. Without it, the client sends the secret to whichever authorization server the metadata names and MB-33 fails; that was checked with the same client and the issuer left out.
 4. Known upstream as [PrefectHQ/fastmcp#5213](https://github.com/PrefectHQ/fastmcp/issues/5213) and fixed in 4.2.9 by [PrefectHQ/fastmcp#7193](https://github.com/PrefectHQ/fastmcp/pull/7193).
+5. A 2026-07-28 request with `MCP-Protocol-Version: 2025-11-25` is refused for its missing session, not for the mismatch. The MCP Python SDK picks the revision from the header alone; known upstream as [modelcontextprotocol/python-sdk#3863](https://github.com/modelcontextprotocol/python-sdk/issues/3863).
 
 ## Adding a server
 

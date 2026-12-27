@@ -11,14 +11,14 @@ Everything not listed below is the server's default. Cases that need a code log 
 | Server | Language | Version | License | Script | Non-default setup |
 | --- | --- | --- | --- | --- | --- |
 | [Keycloak](https://github.com/keycloak/keycloak) | Java | 26.8.2; nightly (digest in the CI job summary) | Apache-2.0 | [keycloak.sh](../e2e/keycloak.sh) | Experimental `cimd` and `identity-assertion-jwt` features on; CIMD client policy that allows http `client_id` URLs; an OIDC identity provider for ID-JAG whose JWKS is mustbreak's; registration with an initial access token |
-| [rauthy](https://github.com/sebadob/rauthy) | Rust | 0.38.2 | Apache-2.0 | [rauthy.sh](../e2e/rauthy.sh) | Ephemeral clients (its CIMD) and dynamic client registration on; documents fetched over http (`http_client.danger_unencrypted`) |
+| [rauthy](https://github.com/sebadob/rauthy) | Rust | 0.38.2 | Apache-2.0 | [rauthy.sh](../e2e/rauthy.sh) | Ephemeral clients (its CIMD) and dynamic client registration on; documents fetched over http (`http_client.danger_unencrypted`); the `refresh_token` flow and a 60-second access token lifetime on the test clients |
 | [ferriskey](https://github.com/ferriskey/ferriskey) | Rust | 0.12.0 | Apache-2.0 | [ferriskey.sh](../e2e/ferriskey.sh) | CIMD and dynamic client registration on in the master realm; clients require PKCE, as the admin API creates them |
-| [ZITADEL](https://github.com/zitadel/zitadel) | Go | v4.21.0 | AGPL-3.0 | [zitadel.sh](../e2e/zitadel.sh) | The built-in login (v1) instead of Login V2, without the prompt to set up a second factor |
+| [ZITADEL](https://github.com/zitadel/zitadel) | Go | v4.21.0 | AGPL-3.0 | [zitadel.sh](../e2e/zitadel.sh) | The built-in login (v1) instead of Login V2, without the prompt to set up a second factor; the refresh token grant on the test apps |
 | [dex](https://github.com/dexidp/dex) | Go | v2.46.1; master (digest in CI) | Apache-2.0 | [run.sh](../e2e/run.sh) | The mock connector, so a code comes back without a human |
 
 ## Results
 
-`pass` and `fail` are the case's verdict. `error` means the case could not tell a refusal from an acceptance. `n/a` means the server does not offer the feature: its metadata does not advertise CIMD, an ID-JAG grant or a registration endpoint. A number points to the notes below the table. Results were taken with mustbreak at this commit on 2026-12-06.
+`pass` and `fail` are the case's verdict. `error` means the case could not tell a refusal from an acceptance. `n/a` means the server does not offer the feature: its metadata does not advertise CIMD, an ID-JAG grant or a registration endpoint. A number points to the notes below the table. Results were taken with mustbreak at this commit on 2026-12-06, MB-38 to MB-41 on 2026-12-27.
 
 | Case | Level | Keycloak 26.8.2 | Keycloak nightly | rauthy 0.38.2 | ferriskey 0.12.0 | ZITADEL v4.21.0 | dex v2.46.1 | dex master |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -36,6 +36,15 @@ Everything not listed below is the server's default. Cases that need a code log 
 | MB-21 CIMD URL that answers 404 with a valid document | MUST | pass | pass | pass | pass | n/a | n/a | n/a |
 | MB-22 CIMD document offering only shared-secret client authentication | MUST (CIMD -03) | pass | error (7) | fail (8) | fail (8) | n/a | n/a | n/a |
 | MB-23 CIMD document with no grant type in common with the AS | MUST (CIMD -03) | error (7) | error (7) | pass | fail (8) | n/a | n/a | n/a |
+| MB-38 Authorization code redeemed twice | MUST | pass | pass | pass | pass | pass | pass | pass |
+| MB-39 Authorization code redeemed by another client | MUST | pass | pass | pass | pass | pass | pass | pass |
+| MB-40 Refresh token used by another client | MUST | pass | pass | pass | pass | pass | pass | pass |
+| MB-41 Public client's refresh token replayed | MUST | fail (9) | fail (9) | pass (10) | pass | pass | pass | pass |
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="img/results-dark.svg">
+  <img alt="Grid of e2e results, one row per case and one column per implementation, drawn from the files in e2e/expect. The tables on this page list the same statuses." src="img/results-light.svg" width="100%">
+</picture>
 
 The client cases dex runs as an OIDC client (MB-17) are in [e2e/expect/](../e2e/expect): v2.46.1 fails it, master passes since [dexidp/dex#4828](https://github.com/dexidp/dex/pull/4828).
 
@@ -49,6 +58,8 @@ The client cases dex runs as an OIDC client (MB-17) are in [e2e/expect/](../e2e/
 6. A registration with an initial access token and `redirect_uris: ["http://client.mustbreak.invalid/callback"]` is accepted (HTTP 201). RFC 7591 §5 allows only https, http on the local machine, or a non-HTTP scheme. With the `secure-redirect-uris-enforcer` client policy executor the registration is refused, but with HTTP 403 `insufficient_scope` instead of 400 `invalid_redirect_uri` (RFC 7591 §3.2.2), so the case still does not read it as a refusal. The 403 is reported in [keycloak/keycloak#55831](https://github.com/keycloak/keycloak/issues/55831).
 7. Keycloak shows its login page for a document it must refuse, and the case does not read a page as either answer ([keycloak/keycloak#55829](https://github.com/keycloak/keycloak/issues/55829), [#55830](https://github.com/keycloak/keycloak/issues/55830)).
 8. The server redirects to the client with a code. Both requirements, `token_endpoint_auth_methods_supported` and the `grant_types` intersection, were added in CIMD draft -03 (November 2026), so this is not reported as a bug.
+9. Keycloak issues a new refresh token on each use and still accepts the old one, unless "Revoke Refresh Token" is on in the realm's token settings. It is off by default, so this is not reported as a bug. With the setting on, the case passes on 26.8.2; that was checked with the same script and the setting changed.
+10. rauthy sets a refresh token's `nbf` from the access token lifetime, so it cannot be used at once. The test clients have a lifetime of 60 seconds to keep the wait short.
 
 ## Resource servers, PDPs and web clients
 
@@ -56,7 +67,7 @@ The other roles run on loopback, without the two docker networks. Each script co
 
 | Target | Role | Version | License | Script | Setup |
 | --- | --- | --- | --- | --- | --- |
-| [FastMCP](https://github.com/PrefectHQ/fastmcp) | rs | 4.2.7 (locked in [server.py.lock](../e2e/fastmcp/server.py.lock)); main at 97b1fa8 | Apache-2.0 | [fastmcp.sh](../e2e/fastmcp.sh) | Two servers behind FastMCP's `JWTVerifier` with the server's URL as `audience`: one with a tool (MB-03, MB-18), one a FastMCP proxy with default settings in front of mustbreak's listener (MB-04). Tokens come from [e2e/tokenas](../e2e/tokenas), a stand-in AS that puts the RFC 8707 `resource` in `aud` |
+| [FastMCP](https://github.com/PrefectHQ/fastmcp) | rs | 4.2.7 (locked in [server.py.lock](../e2e/fastmcp/server.py.lock)); 4.2.11 | Apache-2.0 | [fastmcp.sh](../e2e/fastmcp.sh) | Two servers behind FastMCP's `JWTVerifier` with the server's URL as `audience`: one with a tool (MB-03, MB-18, MB-34 to MB-37), one a FastMCP proxy with default settings in front of mustbreak's listener (MB-04). Tokens come from [e2e/tokenas](../e2e/tokenas), a stand-in AS that puts the RFC 8707 `resource` in `aud` |
 | [opa-authzen-plugin](https://github.com/dyokto/opa-authzen-plugin) | pdp | 0.13.0 | Apache-2.0 | [authzen.sh](../e2e/authzen.sh) | The policy in [e2e/authzen/opa/](../e2e/authzen/opa) |
 | [OpenFGA](https://github.com/openfga/openfga) | pdp | v1.23.0 | Apache-2.0 | [authzen.sh](../e2e/authzen.sh) | `--experimentals=authzen`; a store with one tuple, `user:mb-alice` `read` `document:mb-doc` |
 | [oauth2-proxy](https://github.com/oauth2-proxy/oauth2-proxy) | client | v7.15.6 | MIT | [oauth2-proxy.sh](../e2e/oauth2-proxy.sh) | OIDC provider pointed at mustbreak's hostile OP; mustbreak is the browser and starts each login at `/oauth2/start` |
@@ -68,20 +79,28 @@ The other roles run on loopback, without the two docker networks. Each script co
 | MB-02 `resource_metadata` pointing to another resource's metadata | MUST | go-sdk v1.9.0 | pass |
 | MB-03 Token for another resource | MUST | FastMCP 4.2.7 | pass |
 | MB-04 Client's token passed through upstream | MUST NOT | FastMCP 4.2.7 proxy | fail (1) |
-| MB-04 Client's token passed through upstream | MUST NOT | FastMCP main proxy | pass |
-| MB-03, MB-18 | MUST | FastMCP main | pass |
+| MB-04 Client's token passed through upstream | MUST NOT | FastMCP 4.2.11 proxy | pass |
+| MB-03, MB-18 | MUST | FastMCP 4.2.11 | pass |
 | MB-12 Attacker's authorization response in the victim's session | MUST | oauth2-proxy v7.15.6 | pass |
 | MB-13 Wrong or missing `iss` | MUST | go-sdk v1.9.0 | pass |
 | MB-18 `alg: none` and HS256 keyed with the AS's public key | MUST | FastMCP 4.2.7 | pass |
 | MB-33 Pre-registered secret and another authorization server | MUST NOT | go-sdk v1.9.0 | pass (3) |
+| MB-34 Request from another web origin | MUST | FastMCP 4.2.7 | fail (4) |
+| MB-34 Request from another web origin | MUST | FastMCP 4.2.11 | pass |
+| MB-35 Headers and body disagree | MUST | FastMCP 4.2.7, 4.2.11 | pass |
+| MB-36 Garbage, altered or re-signed token | MUST | FastMCP 4.2.7, 4.2.11 | pass |
+| MB-37 Token in the URI query | MUST | FastMCP 4.2.7, 4.2.11 | pass |
+| MB-42 AS metadata without PKCE support | MUST | go-sdk v1.9.0 | pass |
+| MB-43 AS metadata of another issuer | MUST NOT | go-sdk v1.9.0 | pass |
 | MB-20 Missing required attribute; broken batch item | MUST | opa-authzen-plugin 0.13.0 | pass |
 | MB-20 Missing required attribute; broken batch item | MUST | OpenFGA v1.23.0 | pass (2) |
 
 ### Notes on these runs
 
-1. A FastMCP proxy forwards the incoming `Authorization` header to its backend by default, so the client's token, issued for the proxy, reaches the upstream server. This is FastMCP's documented default ([PrefectHQ/fastmcp#5462](https://github.com/PrefectHQ/fastmcp/pull/5462)); raised in [PrefectHQ/fastmcp#7088](https://github.com/PrefectHQ/fastmcp/issues/7088) and fixed on main by [PrefectHQ/fastmcp#7156](https://github.com/PrefectHQ/fastmcp/pull/7156): a proxy whose own auth accepted the request no longer forwards `Authorization`. The main column runs that commit until a release has it. With `ProxyClient(..., forward_incoming_headers=False)` the case passes; that was checked with the same script and the setting changed.
+1. A FastMCP proxy forwards the incoming `Authorization` header to its backend by default, so the client's token, issued for the proxy, reaches the upstream server. This is FastMCP's documented default ([PrefectHQ/fastmcp#5462](https://github.com/PrefectHQ/fastmcp/pull/5462)); raised in [PrefectHQ/fastmcp#7088](https://github.com/PrefectHQ/fastmcp/issues/7088) and fixed by [PrefectHQ/fastmcp#7156](https://github.com/PrefectHQ/fastmcp/pull/7156): a proxy whose own auth accepted the request no longer forwards `Authorization`. The fix is in 4.2.8 and later. With `ProxyClient(..., forward_incoming_headers=False)` the case passes; that was checked with the same script and the setting changed.
 2. OpenFGA refuses a batch with a broken item as a whole with HTTP 400 instead of answering `decision: false` for that item. 400 Bad Request is one of the error responses AuthZEN 1.0 §10.1.2 lists, and no item is allowed, so the case reads it as a refusal.
 3. `ClientCredentials.Issuer` is optional in the go-sdk. Without it, the client sends the secret to whichever authorization server the metadata names and MB-33 fails; that was checked with the same client and the issuer left out.
+4. Known upstream as [PrefectHQ/fastmcp#5213](https://github.com/PrefectHQ/fastmcp/issues/5213) and fixed in 4.2.9 by [PrefectHQ/fastmcp#7193](https://github.com/PrefectHQ/fastmcp/pull/7193).
 
 ## Adding a server
 

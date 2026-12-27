@@ -55,9 +55,11 @@ The action downloads the release archive for the runner, checks it against the r
     args: as --profile .github/mustbreak.yaml --fail-on must
 ```
 
+The Markdown report (`--report`) goes to the job summary; `summary: "false"` turns that off.
+
 <!-- /tabs -->
 
-Check it is on your `PATH`. A release binary prints its version; a `go install` build prints `dev`.
+Check it is on your `PATH`. A release binary prints its version; a `go install ...@latest` build prints the module version, and a build from a clone may print `dev`.
 
 ```console
 $ mustbreak --version
@@ -102,7 +104,7 @@ FAIL   MB-20  MUST      Evaluation missing a required attribute; a batch where o
               - control batch, two complete items: HTTP 200 {"evaluations":[{"decision":true},{"decision":true}]}
               - batch with an item missing subject.type: HTTP 200 {"evaluations":[{"decision":true},{"decision":true}]}
 
-1 cases: 0 pass, 1 fail, 0 skip, 0 error
+1 case: 0 pass, 1 fail, 0 skip, 0 error
 ```
 
 None of the five incomplete requests got 400, three of them were allowed, and the broken batch item got `true`. The control request comes first so that a PDP that refuses everything cannot pass.
@@ -129,7 +131,7 @@ PASS   MB-20  MUST      Evaluation missing a required attribute; a batch where o
               - control batch, two complete items: HTTP 200 {"evaluations":[{"decision":true},{"decision":true}]}
               - batch with an item missing subject.type: HTTP 200 {"evaluations":[{"decision":true},{"context":{"error":{"message":"missing a required attribute","status":400}},"decision":false}]}
 
-1 cases: 1 pass, 0 fail, 0 skip, 0 error
+1 case: 1 pass, 0 fail, 0 skip, 0 error
 ```
 
 The exit status is `0`. `-v` prints the evidence for passing cases too; without it, only fails and errors show it.
@@ -155,11 +157,27 @@ SKIP   MB-17  MUST      UserInfo sub that differs from the ID Token sub
               the client does not call the UserInfo endpoint
 SKIP   MB-33  MUST NOT  Pre-registered client secret, and metadata that names another authorization server
               needs a client with pre-registered credentials: pass {client_id}, {client_secret} and {issuer} in the --run command
+PASS   MB-42  MUST      Authorization server metadata without code_challenge_methods_supported
+              the client fetched the metadata and went no further
+PASS   MB-43  MUST NOT  Authorization server metadata that claims another issuer
+              the client fetched the metadata and did not use it
 
-6 cases: 3 pass, 0 fail, 3 skip, 0 error
+8 cases: 5 pass, 0 fail, 3 skip, 0 error
 ```
 
 A `skip` is not a pass: the client lacks the feature the case attacks, or the setup cannot exercise it. Stop the two PDPs with `kill %1 %2` when you are done.
+
+## Your own MCP server
+
+Two cases need nothing but the URL of a server that takes requests without a token: a request from another web origin (MB-34), and headers that contradict the body (MB-35).
+
+```sh
+mustbreak rs --resource http://127.0.0.1:8000/mcp --report report.md
+```
+
+The cases that need an access token report `skip` until a profile gives them one. With `--fail-on`, a run where every case at that level was skipped exits 2, because nothing was tested.
+
+`--report` writes a Markdown file with the spec section, the requests and the answers behind each fail and error. Read it before you send it to a maintainer: it quotes what the target answered.
 
 ## Your own target
 

@@ -13,7 +13,7 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/mustbreak.XXXXXX")
 "$bin" client --run "$work/gosdk-client {url}" --json >"$work/dcr.json"
 "$bin" client --run "$work/gosdk-client {url} {client_id} {client_secret} {issuer}" --case MB-33 --json >"$work/registered.json"
 # Without the credentials MB-33 is a skip; the second run has its result.
-jq -s '{results: ([.[0].results[] | select(.id != "MB-33")] + .[1].results)}' \
+jq -s '{results: ([.[0].results[] | select(.id != "MB-33")] + .[1].results | sort_by(.id))}' \
   "$work/dcr.json" "$work/registered.json" >"$work/client.json"
 
 jq -r '.results[] | "\(.id) \(.status)"' "$work/client.json" >"$work/got.txt"

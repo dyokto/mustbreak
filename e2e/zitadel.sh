@@ -54,7 +54,7 @@ api() {
     -H "Authorization: Bearer $pat" -H 'Content-Type: application/json' -d "$2" "$issuer$1"
 }
 project=$(api /management/v1/projects '{"name":"mustbreak"}' | jq -r .id)
-app='"redirectUris":["https://client.mustbreak.invalid/callback"],"responseTypes":["OIDC_RESPONSE_TYPE_CODE"],"grantTypes":["OIDC_GRANT_TYPE_AUTHORIZATION_CODE"]'
+app='"redirectUris":["https://client.mustbreak.invalid/callback"],"responseTypes":["OIDC_RESPONSE_TYPE_CODE"],"grantTypes":["OIDC_GRANT_TYPE_AUTHORIZATION_CODE","OIDC_GRANT_TYPE_REFRESH_TOKEN"]'
 public=$(api "/management/v1/projects/$project/apps/oidc" \
   "{\"name\":\"mb-public\",$app,\"appType\":\"OIDC_APP_TYPE_USER_AGENT\",\"authMethodType\":\"OIDC_AUTH_METHOD_TYPE_NONE\"}")
 confidential=$(api "/management/v1/projects/$project/apps/oidc" \
@@ -74,5 +74,5 @@ authorize:
     run: ./login -user mb-user@zitadel.11.250.0.2 -password 'Mb-password-Secure-1!' form {url}
 YAML
 
-mb_run MB-05,MB-06,MB-07,MB-08,MB-09,MB-10,MB-11,MB-14,MB-15,MB-16,MB-19,MB-21,MB-22,MB-23
+mb_run MB-05,MB-06,MB-07,MB-08,MB-09,MB-10,MB-11,MB-14,MB-15,MB-16,MB-19,MB-21,MB-22,MB-23,MB-38,MB-39,MB-40,MB-41
 mb_compare

@@ -34,5 +34,5 @@ kcadm config credentials --server http://127.0.0.1:8080 --realm master \
 iat=$(kcadm create clients-initial-access -r mb -s count=10 -s expiration=3600 -o | jq -r .token)
 printf 'registration:\n  initial_access_token: %s\n' "$iat" >>"$work/profile.yaml"
 
-mb_run MB-05,MB-06,MB-07,MB-08,MB-09,MB-10,MB-11,MB-14,MB-15,MB-16,MB-19,MB-21,MB-22,MB-23
+mb_run MB-05,MB-06,MB-07,MB-08,MB-09,MB-10,MB-11,MB-14,MB-15,MB-16,MB-19,MB-21,MB-22,MB-23,MB-38,MB-39,MB-40,MB-41
 mb_compare

@@ -11,6 +11,9 @@ inputs:
   version:
     description: Release tag to install, or "latest"
     default: latest
+  summary:
+    description: Put the Markdown report on the job summary page ("true" or "false"). Off when args already has --report.
+    default: "true"
 
 runs:
   using: composite
@@ -50,6 +53,19 @@ runs:
       shell: bash
       env:
         ARGS: ${{ inputs.args }}
+        SUMMARY: ${{ inputs.summary }}
       run: |
         eval "set -- $ARGS"
-        mustbreak "$@"
+        case " $* " in *" --report"*) SUMMARY=false ;; esac
+        # Releases before --report do not know the flag.
+        if [ "$SUMMARY" != true ] || ! mustbreak --help | grep -- --report >/dev/null; then
+          exec mustbreak "$@"
+        fi
+        report="$RUNNER_TEMP/mustbreak/report.md"
+        rm -f "$report"
+        status=0
+        mustbreak "$@" --report "$report" || status=$?
+        if [ -f "$report" ]; then
+          cat "$report" >> "$GITHUB_STEP_SUMMARY"
+        fi
+        exit "$status"

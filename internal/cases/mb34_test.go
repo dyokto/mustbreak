@@ -30,6 +30,8 @@ func TestMB34(t *testing.T) {
 		{"no check, 2026-07-28 only", fixture.RSVuln{AnyOrigin: true}, fixture.RSConfig{Modern: true}, check.Fail},
 		{"Origin compared with Host", fixture.RSVuln{OriginIsHost: true}, fixture.RSConfig{}, check.Fail},
 		{"refused with 400", fixture.RSVuln{}, fixture.RSConfig{OriginStatus: 400}, check.Fail},
+		{"refused with 400, 2025-06-18", fixture.RSVuln{}, fixture.RSConfig{OriginStatus: 400, Version: "2025-06-18"}, check.Pass},
+		{"no check, 2025-06-18", fixture.RSVuln{AnyOrigin: true}, fixture.RSConfig{Version: "2025-06-18"}, check.Fail},
 		{"rate limited", fixture.RSVuln{}, fixture.RSConfig{OriginStatus: 429}, check.Error},
 		{"broken", fixture.RSVuln{}, fixture.RSConfig{OriginStatus: 500}, check.Error},
 	} {

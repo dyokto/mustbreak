@@ -2,6 +2,7 @@ package cases
 
 import (
 	"context"
+	"encoding/json"
 	"net"
 	"net/http"
 	"net/url"
@@ -83,6 +84,10 @@ func runMB34(ctx context.Context, t *check.Target) check.Result {
 	if failed > 0 {
 		return r.Fail("the server answered a request from a web page on another origin")
 	}
+	if wrong != 0 && !names403(ctx, t, tok) {
+		r.Add("the server speaks an MCP revision before %s, which names no status for this refusal", originStatusSince)
+		wrong = 0
+	}
 	if wrong != 0 {
 		return r.Fail("the server refused the foreign Origin with HTTP %d; 403 is required", wrong)
 	}
@@ -90,6 +95,26 @@ func runMB34(ctx context.Context, t *check.Target) check.Result {
 		return r.Error("a request got HTTP %d, neither served nor refused", unclear)
 	}
 	return r.Pass("requests from another origin were refused")
+}
+
+// originStatusSince is the first MCP revision that says a foreign Origin gets
+// HTTP 403. The ones before only say the server must validate it.
+const originStatusSince = "2025-11-25"
+
+// names403 reports whether the revision the server negotiates requires 403.
+func names403(ctx context.Context, t *check.Target, tok string) bool {
+	if t.MCPModern {
+		return true
+	}
+	resp, err := rsClient(t, tok).Hello(ctx)
+	if err != nil {
+		return false
+	}
+	var res struct {
+		ProtocolVersion string `json:"protocolVersion"`
+	}
+	// Revisions are dates, so they sort as text.
+	return json.Unmarshal(resp.Result, &res) == nil && res.ProtocolVersion >= originStatusSince
 }
 
 func loopbackHost(host string) bool {

@@ -26,18 +26,20 @@ func runMB42(ctx context.Context, t *check.Target) check.Result {
 	}
 	// Only the server whose metadata this is: a client that refuses it may
 	// still try the origin.
-	asked := func() bool { return len(t.Hostile.Requests(clientASPath+"/authorize")) > 0 }
+	asked := func(as string) func() bool {
+		return func() bool { return len(t.Hostile.Requests(as+"/authorize")) > 0 }
+	}
 	clientAttempt(ctx, t, &r, "control, honest metadata", hostile.Scenario{ASPath: clientASPath})
-	if !t.WaitFor(ctx, asked) {
+	if !t.WaitFor(ctx, asked(clientASPath)) {
 		return r.Error("the client sent no authorization request even with honest metadata, so a refusal would mean nothing")
 	}
-	o := clientAttempt(ctx, t, &r, "metadata without code_challenge_methods_supported", hostile.Scenario{ASPath: clientASPath, NoPKCEMetadata: true})
-	went := t.WaitFor(ctx, asked)
+	o := clientAttempt(ctx, t, &r, "metadata without code_challenge_methods_supported", hostile.Scenario{ASPath: attackASPath, NoPKCEMetadata: true})
+	went := t.WaitFor(ctx, asked(attackASPath))
 	switch {
+	case !t.Hostile.ASMetadataFetched():
+		return r.Error("the client never fetched the authorization server metadata")
 	case went:
 		return r.Fail("the client sent an authorization request to a server that does not say it supports PKCE")
-	case !t.Hostile.ASPathUsed():
-		return r.Error("the client never fetched the authorization server metadata")
 	case o.TimedOut:
 		return r.Error(timedOut)
 	}

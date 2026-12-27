@@ -38,6 +38,9 @@ func runMB35(ctx context.Context, t *check.Target) check.Result {
 		return r.Error("server/discover: %v", err)
 	}
 	r.Add("control, server/discover with matching headers: %s", resp)
+	if unavailable(resp.Status) {
+		return r.Error("server/discover got HTTP %d, so whether the server speaks MCP %s is unknown", resp.Status, mcp.ModernVersion)
+	}
 	var disc struct {
 		SupportedVersions []string `json:"supportedVersions"`
 	}

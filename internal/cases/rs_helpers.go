@@ -240,5 +240,10 @@ func rsNeedsToken(ctx context.Context, t *check.Target, r *check.Recorder) *chec
 
 // scrub takes tok out of an error, which quotes the URL it was sent to.
 func scrub(err error, tok string) string {
-	return strings.ReplaceAll(strings.ReplaceAll(err.Error(), url.QueryEscape(tok), "<token>"), tok, "<token>")
+	return redact(err.Error(), tok)
+}
+
+// redact takes tok out of s, also where it is escaped for a URL.
+func redact(s, tok string) string {
+	return strings.NewReplacer(url.QueryEscape(tok), "<token>", url.PathEscape(tok), "<token>", tok, "<token>").Replace(s)
 }

@@ -229,6 +229,18 @@ func (s *Server) ASPathUsed() bool {
 	return false
 }
 
+// ASMetadataFetched reports whether the client asked for the metadata itself
+// of the authorization server at ASPath, not only for one of its endpoints.
+func (s *Server) ASMetadataFetched() bool {
+	p := s.scenario().ASPath
+	for _, pre := range []string{"/.well-known/oauth-authorization-server" + p, "/.well-known/openid-configuration" + p, p + "/.well-known/"} {
+		if len(s.L.Requests(pre)) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
 // ASUsed reports whether the client contacted any authorization server
 // endpoint: a sign it used the metadata that pointed there.
 func (s *Server) ASUsed() bool {

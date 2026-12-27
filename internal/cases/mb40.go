@@ -2,6 +2,7 @@ package cases
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/dyokto/mustbreak/internal/check"
 )
@@ -27,7 +28,8 @@ func runMB40(ctx context.Context, t *check.Target) check.Result {
 	if err != nil {
 		return r.Error("metadata: %v", err)
 	}
-	tried, failed, unclear := 0, 0, ""
+	// Every control first, so that nothing after a finding can hide it.
+	own := map[string]string{}
 	for _, p := range pairs {
 		rt, stop := refreshTokenFor(ctx, t, &r, p.owner)
 		if stop != nil {
@@ -37,37 +39,51 @@ func runMB40(ctx context.Context, t *check.Target) check.Result {
 			continue
 		}
 		// Shows the owner can use it; a rotating AS returns the next one.
-		own, err := refresh(ctx, t, token, p.owner, rt)
+		tr, err := refresh(ctx, t, token, p.owner, rt)
 		if err != nil {
 			return r.Error("token request: %v", err)
 		}
-		r.Add("control, %s refreshes its own token: %s", p.owner.ID, own)
-		if !own.OK() {
-			return r.Error("%s could not use its own refresh token (%s)", p.owner.ID, own)
+		r.Add("control, %s refreshes its own token: %s", p.owner.ID, tr)
+		if !tr.OK() {
+			return r.Error("%s could not use its own refresh token (%s)", p.owner.ID, tr)
 		}
-		if own.RefreshToken != "" {
-			rt = own.RefreshToken
+		if tr.RefreshToken != "" {
+			rt = tr.RefreshToken
+			if err := awaitValid(ctx, t, p.owner, rt); err != nil {
+				return r.Error("%v", err)
+			}
+		}
+		own[p.owner.ID] = rt
+	}
+	if len(own) == 0 {
+		return r.Skip("the AS issued no refresh token; ask for one with authorize.scope")
+	}
+	failed, unclear := 0, ""
+	for _, p := range pairs {
+		rt := own[p.owner.ID]
+		if rt == "" {
+			continue
 		}
 		tr, err := refresh(ctx, t, token, p.other, rt)
 		if err != nil {
-			return r.Error("token request: %v", err)
+			unclear = fmt.Sprintf("token request: %v", err)
+			continue
 		}
 		r.Add("refresh token of %s used by %s: %s", p.owner.ID, p.other.ID, tr)
-		tried++
 		switch {
 		case tr.OK():
 			failed++
 		case !refused(tr):
-			unclear = tr.String()
+			unclear = fmt.Sprintf("the request by the other client got %s, neither a token nor a refusal", tr)
+		case tr.Error == "unauthorized_client" && own[p.other.ID] == "":
+			unclear = fmt.Sprintf("%s may not use refresh tokens at all, so its refusal says nothing about whose token it was; allow it the refresh_token grant", p.other.ID)
 		}
 	}
-	switch {
-	case failed > 0:
-		return r.Fail("%d of %d refresh tokens worked for a client they were not issued to", failed, tried)
-	case unclear != "":
-		return r.Error("the request by the other client got %s, neither a token nor a refusal", unclear)
-	case tried == 0:
-		return r.Skip("the AS issued no refresh token; ask for one with authorize.scope")
+	if failed > 0 {
+		return r.Fail("%d of %d refresh tokens worked for a client they were not issued to", failed, len(own))
+	}
+	if unclear != "" {
+		return r.Error("%s", unclear)
 	}
 	return r.Pass("no refresh token worked for another client")
 }

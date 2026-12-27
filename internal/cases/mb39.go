@@ -2,6 +2,7 @@ package cases
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/dyokto/mustbreak/internal/check"
 	"github.com/dyokto/mustbreak/internal/profile"
@@ -47,7 +48,8 @@ func runMB39(ctx context.Context, t *check.Target) check.Result {
 	for _, p := range pairs {
 		code, verifier, _, err := codeFor(ctx, t, authz, p.owner, "S256", nil)
 		if err != nil {
-			return r.Error("could not get a code for %s: %v", p.owner.ID, err)
+			unclear = fmt.Sprintf("could not get a code for %s: %v", p.owner.ID, err)
+			continue
 		}
 		thief := *p.other
 		// The redirect_uri is the one the code is bound to, so only the
@@ -55,21 +57,22 @@ func runMB39(ctx context.Context, t *check.Target) check.Result {
 		thief.RedirectURI = p.owner.RedirectURI
 		tr, err := redeem(ctx, t, token, &thief, code, verifier)
 		if err != nil {
-			return r.Error("token request: %v", err)
+			unclear = fmt.Sprintf("token request: %v", err)
+			continue
 		}
 		r.Add("code of %s redeemed by %s: %s", p.owner.ID, p.other.ID, tr)
 		switch {
 		case tr.OK():
 			failed++
 		case !refused(tr):
-			unclear = tr.String()
+			unclear = fmt.Sprintf("the request by the other client got %s, neither a token nor a refusal", tr)
 		}
 	}
 	if failed > 0 {
 		return r.Fail("%d of %d codes were redeemed by a client they were not issued to", failed, len(pairs))
 	}
 	if unclear != "" {
-		return r.Error("the request by the other client got %s, neither a token nor a refusal", unclear)
+		return r.Error("%s", unclear)
 	}
 	return r.Pass("no code was redeemed by another client")
 }

@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/dyokto/mustbreak/internal/listen"
 	"github.com/dyokto/mustbreak/internal/oauth"
@@ -81,6 +82,11 @@ type AS struct {
 	// for a request with the offline_access scope.
 	NoRefresh           bool
 	RefreshNeedsOffline bool
+	// RefreshOnly is the one client that may use refresh tokens, "" for all.
+	RefreshOnly string
+	// RefreshNotBefore makes refresh tokens JWTs that are refused until this
+	// long after they are issued.
+	RefreshNotBefore time.Duration
 
 	mu    sync.Mutex
 	codes map[string]*code
@@ -297,7 +303,7 @@ func (a *AS) codeGrant(w http.ResponseWriter, c *ASClient, f url.Values) {
 			return
 		}
 	}
-	a.tokens(w, c, !a.NoRefresh && (cd.offline || !a.RefreshNeedsOffline))
+	a.tokens(w, c, !a.NoRefresh && (a.RefreshOnly == "" || a.RefreshOnly == c.ID) && (cd.offline || !a.RefreshNeedsOffline))
 }
 
 // tokens answers with an access token, and a new refresh token for c.
@@ -305,6 +311,9 @@ func (a *AS) tokens(w http.ResponseWriter, c *ASClient, refresh bool) {
 	out := map[string]any{"access_token": "at-" + oauth.Random(8), "token_type": "Bearer"}
 	if refresh {
 		rt := "rt-" + oauth.Random(8)
+		if a.RefreshNotBefore > 0 {
+			rt, _ = oauth.NewES256Signer().Sign("", map[string]any{"jti": rt, "nbf": time.Now().Add(a.RefreshNotBefore).Unix()})
+		}
 		a.mu.Lock()
 		a.refresh[rt] = c.ID
 		a.mu.Unlock()
@@ -314,6 +323,16 @@ func (a *AS) tokens(w http.ResponseWriter, c *ASClient, refresh bool) {
 }
 
 func (a *AS) refreshGrant(w http.ResponseWriter, c *ASClient, rt string) {
+	if a.RefreshOnly != "" && c.ID != a.RefreshOnly {
+		tokenError(w, "unauthorized_client")
+		return
+	}
+	if j, err := oauth.ParseUnverified(rt); err == nil {
+		if nbf, _ := j.Claims["nbf"].(float64); int64(nbf) > time.Now().Unix() {
+			tokenError(w, "invalid_grant")
+			return
+		}
+	}
 	a.mu.Lock()
 	owner, ok := a.refresh[rt]
 	ok = ok && (owner == c.ID || a.Vuln.AnyClientRefresh)

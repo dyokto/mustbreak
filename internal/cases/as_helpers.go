@@ -122,6 +122,24 @@ func notYet(tok string, now time.Time) time.Duration {
 	return 0
 }
 
+// awaitValid waits until c's refresh token may be used. An early use is
+// refused for the time, not for what a case tries, and may revoke the token.
+func awaitValid(ctx context.Context, t *check.Target, c *profile.Client, rt string) error {
+	wait := notYet(rt, t.Time())
+	if wait > 10*time.Second {
+		return fmt.Errorf("the refresh token of %s is not valid for another %s (nbf); shorten that, often the access token lifetime, and run again", c.ID, wait.Round(time.Second))
+	}
+	if wait == 0 {
+		return nil
+	}
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-time.After(wait):
+		return nil
+	}
+}
+
 // refresh uses a refresh token as c.
 func refresh(ctx context.Context, t *check.Target, token string, c *profile.Client, rt string) (oauth.TokenResponse, error) {
 	form := url.Values{}
@@ -151,7 +169,7 @@ func refreshTokenFor(ctx context.Context, t *check.Target, r *check.Recorder, c 
 				v.Set("scope", scope)
 			}
 		})
-		if err != nil && offline {
+		if offline && errors.Is(err, errNoCode) {
 			// The client may not ask for it: no refresh token, not an error.
 			r.Add("%s, scope %q: %v", c.ID, scope, err)
 			return "", nil
@@ -167,16 +185,8 @@ func refreshTokenFor(ctx context.Context, t *check.Target, r *check.Recorder, c 
 			return stop("%s could not redeem its code (%s); check it in the profile", c.ID, tr)
 		}
 		if tr.RefreshToken != "" {
-			// An early use is refused for the time, not the client, and may
-			// revoke the token.
-			if wait := notYet(tr.RefreshToken, t.Time()); wait > 10*time.Second {
-				return stop("the refresh token of %s is not valid for another %s (nbf); shorten that, often the access token lifetime, and run again", c.ID, wait.Round(time.Second))
-			} else if wait > 0 {
-				select {
-				case <-ctx.Done():
-					return stop("%v", ctx.Err())
-				case <-time.After(wait):
-				}
+			if err := awaitValid(ctx, t, c, tr.RefreshToken); err != nil {
+				return stop("%v", err)
 			}
 			return tr.RefreshToken, nil
 		}

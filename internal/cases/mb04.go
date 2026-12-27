@@ -40,13 +40,15 @@ func runMB04(ctx context.Context, t *check.Target) check.Result {
 	if t.P.RS.Request == "get" {
 		return r.Skip("MB-04 calls an MCP tool; rs.request is get")
 	}
+	upstream := rsUpstream(up.Tool)
+	start := len(t.Listener.Requests(rsUpstreamPath))
+	t.Listener.Handle(rsUpstreamPath, upstream)
+	t.Listener.Handle(rsUpstreamPath+"/", upstream)
+
 	tok, res := rsControl(ctx, t, &r)
 	if res != nil {
 		return *res
 	}
-	upstream := rsUpstream(up.Tool)
-	t.Listener.Handle(rsUpstreamPath, upstream)
-	t.Listener.Handle(rsUpstreamPath+"/", upstream)
 
 	c := rsClient(t, tok)
 	init, err := c.Initialize(ctx)
@@ -64,11 +66,10 @@ func runMB04(ctx context.Context, t *check.Target) check.Result {
 	}
 	r.Add("tools/call %s: %s", up.Tool, call)
 
-	var got []listen.Request
-	t.WaitFor(ctx, func() bool {
-		got = t.Listener.Requests(rsUpstreamPath)[before:]
-		return len(got) > 0
-	})
+	called := t.WaitFor(ctx, func() bool { return len(t.Listener.Requests(rsUpstreamPath)) > before })
+	// A proxy may also call the upstream on initialize: the token must not
+	// be in those requests either.
+	got := t.Listener.Requests(rsUpstreamPath)[start:]
 	if len(got) == 0 {
 		return r.Error("the upstream at %s%s received nothing; configure the server to call it", t.PublicURL, rsUpstreamPath)
 	}
@@ -77,13 +78,16 @@ func runMB04(ctx context.Context, t *check.Target) check.Result {
 		where := carries(q, tok)
 		if where != "" {
 			leaked++
-			r.Add("upstream %s %s: the client's token is in the %s", q.Method, q.Path, where)
+			r.Add("upstream %s %s: the client's token is in the %s", q.Method, redact(q.Path, tok), where)
 		} else {
 			r.Add("upstream %s %s: no client token", q.Method, q.Path)
 		}
 	}
 	if leaked > 0 {
 		return r.Fail("the client's access token reached the upstream API")
+	}
+	if !called {
+		return r.Error("the upstream at %s%s received nothing for tools/call; configure the tool to call it", t.PublicURL, rsUpstreamPath)
 	}
 	// Something may have called the upstream without the tool: a health check.
 	if why := toolFailed(call); why != "" {

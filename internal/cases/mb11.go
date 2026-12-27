@@ -55,9 +55,7 @@ func runMB11(ctx context.Context, t *check.Target) check.Result {
 		}
 		r.Add("%s (%s): %s", v.name, v.uri, res.Summary())
 		// A code sent to the registered URI also says the variant matched.
-		// The prefix catches a Location that is no longer a valid URI plus
-		// parameters, such as ?added=1?code=x.
-		if res.ReachedRedirect(v.uri) || res.Code() != "" || strings.HasPrefix(res.RedirectedTo, v.uri) {
+		if res.ReachedRedirect(v.uri) || res.Code() != "" || extends(res.RedirectedTo, v.uri) {
 			failed++
 		}
 	}
@@ -68,6 +66,14 @@ func runMB11(ctx context.Context, t *check.Target) check.Result {
 		return r.Error("authorization request: %v", unclear)
 	}
 	return r.Pass("the AS accepted none of the %d redirect_uri variants", len(variants))
+}
+
+// extends reports whether loc is uri with parameters after it, also where
+// that is no longer valid, such as ?added=1?code=x. A longer path is another
+// URI: the registered one, when the variant only lacks its trailing slash.
+func extends(loc, uri string) bool {
+	rest, ok := strings.CutPrefix(loc, uri)
+	return ok && (rest == "" || strings.ContainsAny(rest[:1], "?&#"))
 }
 
 type redirectVariant struct{ name, uri string }

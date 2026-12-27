@@ -1,6 +1,7 @@
 package fixture
 
 import (
+	"cmp"
 	"crypto/hmac"
 	"crypto/rsa"
 	"crypto/sha256"
@@ -123,7 +124,7 @@ type RSVuln struct {
 	AcceptNone      bool   // MB-18
 	HS256Confusion  bool   // MB-18: HS256 keyed with the AS's public key PEM
 	PassThrough     bool   // MB-04: forward the client's token upstream
-	PassThroughAs   string // MB-04: "basic", "query" or "form" instead of Bearer
+	PassThroughAs   string // MB-04: "basic", "query", "form" or "path" instead of Bearer
 	KidThenNone     bool   // MB-18: finds the key by kid, then believes alg none
 	ToolError       bool   // the tool fails, though the upstream was called
 	AnyOrigin       bool   // MB-34: no Origin check at all
@@ -149,6 +150,8 @@ type RSConfig struct {
 	OpaqueToken string
 	// NoAuth is a server without authorization.
 	NoAuth bool
+	// Version is the revision initialize negotiates, 2025-11-25 if empty.
+	Version string
 	// Modern speaks MCP 2026-07-28 only.
 	Modern bool
 }
@@ -287,7 +290,7 @@ func (s *RS) mcp(w http.ResponseWriter, r *http.Request) {
 	switch msg.Method {
 	case "initialize":
 		result = map[string]any{
-			"protocolVersion": "2025-11-25",
+			"protocolVersion": cmp.Or(s.Config.Version, "2025-11-25"),
 			"capabilities":    map[string]any{"tools": map[string]any{}},
 			"serverInfo":      map[string]any{"name": "fixture", "version": "0"},
 		}
@@ -309,6 +312,8 @@ func (s *RS) mcp(w http.ResponseWriter, r *http.Request) {
 			switch s.Vuln.PassThroughAs {
 			case "basic":
 				req.SetBasicAuth("x", tok)
+			case "path":
+				req.URL.Path += "/" + tok + "/items"
 			case "query":
 				req.URL.RawQuery = url.Values{"key": {tok}}.Encode()
 			case "form":

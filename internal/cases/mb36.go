@@ -65,7 +65,8 @@ func runMB36(ctx context.Context, t *check.Target) check.Result {
 func flipMiddle(s string) string {
 	b := []byte(s)
 	i := len(b) / 2
-	if b[i] == 'A' {
+	// Not the same letter in the other case: hex reads both alike.
+	if b[i] == 'A' || b[i] == 'a' {
 		b[i] = 'B'
 	} else {
 		b[i] = 'A'

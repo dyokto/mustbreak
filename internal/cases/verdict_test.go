@@ -189,7 +189,7 @@ func TestMB04EncodedToken(t *testing.T) {
 		toolError bool
 		want      check.Status
 	}{
-		{"basic", false, check.Fail}, {"query", false, check.Fail}, {"form", false, check.Fail},
+		{"basic", false, check.Fail}, {"query", false, check.Fail}, {"form", false, check.Fail}, {"path", false, check.Fail},
 		{"basic", true, check.Fail},
 		// The upstream saw a request, but the tool did not run.
 		{"", true, check.Error},
@@ -252,7 +252,7 @@ func TestMB17FailedLogin(t *testing.T) {
 	}{
 		{"shows the name, then fails", func(s *hostile.Server) hostile.Outcome {
 			return hostile.Outcome{Output: "signed in as " + name(s) + ", no access"}
-		}, check.Fail},
+		}, check.Error},
 		{"error message quotes the sub", func(s *hostile.Server) hostile.Outcome {
 			return hostile.Outcome{Output: "sub mismatch: " + sub(s)}
 		}, check.Pass},

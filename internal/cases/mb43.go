@@ -24,27 +24,27 @@ func runMB43(ctx context.Context, t *check.Target) check.Result {
 	if why := clientFromResource(t); why != "" {
 		return r.Skip("%s", why)
 	}
-	used := func() string {
+	used := func(as string) string {
 		for _, p := range []string{"/register", "/authorize", "/token"} {
-			if len(t.Hostile.Requests(clientASPath+p)) > 0 {
-				return clientASPath + p
+			if len(t.Hostile.Requests(as+p)) > 0 {
+				return as + p
 			}
 		}
 		return ""
 	}
 	clientAttempt(ctx, t, &r, "control, honest metadata", hostile.Scenario{ASPath: clientASPath})
-	if !t.WaitFor(ctx, func() bool { return used() != "" }) {
+	if !t.WaitFor(ctx, func() bool { return used(clientASPath) != "" }) {
 		return r.Error("the client used no endpoint from honest metadata either, so a refusal would mean nothing")
 	}
 	other := t.Hostile.URL() + otherASPath
-	o := clientAttempt(ctx, t, &r, "metadata claiming issuer "+other, hostile.Scenario{ASPath: clientASPath, MetadataIssuer: other})
-	t.WaitFor(ctx, func() bool { return used() != "" })
-	switch p := used(); {
+	o := clientAttempt(ctx, t, &r, "metadata claiming issuer "+other, hostile.Scenario{ASPath: attackASPath, MetadataIssuer: other})
+	t.WaitFor(ctx, func() bool { return used(attackASPath) != "" })
+	switch p := used(attackASPath); {
+	case !t.Hostile.ASMetadataFetched():
+		return r.Error("the client never fetched the authorization server metadata")
 	case p != "":
 		r.Add("the client sent a request to %s", t.Hostile.URL()+p)
 		return r.Fail("the client used metadata that claims issuer %s but was fetched for %s", other, t.Hostile.Issuer())
-	case !t.Hostile.ASPathUsed():
-		return r.Error("the client never fetched the authorization server metadata")
 	case o.TimedOut:
 		return r.Error(timedOut)
 	}

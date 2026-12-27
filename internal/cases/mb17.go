@@ -50,13 +50,16 @@ func runMB17(ctx context.Context, t *check.Target) check.Result {
 		return r.Error("the client did not call the UserInfo endpoint in the attack attempt")
 	}
 	switch {
-	case strings.Contains(o.Output, name), o.OK && strings.Contains(o.Output, marker):
+	case o.OK && (strings.Contains(o.Output, name) || strings.Contains(o.Output, marker)):
 		r.Add("values from the mismatched UserInfo show up in what the client returned")
 		return r.Fail("the client used UserInfo values whose sub does not match the ID Token")
 	case o.TimedOut:
 		return r.Error(timedOut)
 	case o.Unavailable:
 		return r.Error(clientUnavailable)
+	case !o.OK && strings.Contains(o.Output, name):
+		// Using the values and logging the response that was refused look the same.
+		return r.Error("the login failed, but values from the mismatched UserInfo are in the client's output; whether it used them or only logged the response cannot be seen")
 	case !o.OK:
 		return r.Pass("the login failed when the UserInfo sub did not match")
 	}

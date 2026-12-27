@@ -18,8 +18,9 @@ Enter
 Sleep 300ms
 Show
 
-# Every case, one line each: its role, the spec level and the attack.
-Type `mustbreak list | grep "^MB"`
+# The MCP and resource server cases, one line each: role, spec level, attack.
+# All 43 do not fit on the screen.
+Type `mustbreak list --role rs | grep "^MB"`
 Sleep 400ms
 Enter
 Wait

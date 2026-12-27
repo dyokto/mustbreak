@@ -55,7 +55,7 @@ The action downloads the release archive for the runner, checks it against the r
     args: as --profile .github/mustbreak.yaml --fail-on must
 ```
 
-The Markdown report (`--report`) goes to the job summary; `summary: "false"` turns that off.
+Releases after v0.1.6 also put the Markdown report (`--report`) on the job summary; `summary: "false"` turns that off.
 
 <!-- /tabs -->
 

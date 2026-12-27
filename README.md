@@ -161,7 +161,7 @@ A profile tells mustbreak how to drive the target: test clients, how to get a co
     args: as --profile .github/mustbreak.yaml --fail-on must
 ```
 
-The Markdown report goes to the job summary; `summary: "false"` turns that off.
+Releases after v0.1.6 also put the Markdown report on the job summary; `summary: "false"` turns that off.
 
 ## Cases
 

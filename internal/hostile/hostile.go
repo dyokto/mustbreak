@@ -60,6 +60,9 @@ type Scenario struct {
 	// MetadataIssuer replaces the issuer in the authorization server
 	// metadata. The endpoints stay under ASPath.
 	MetadataIssuer string
+	// NoPKCEMetadata leaves code_challenge_methods_supported out of the
+	// authorization server metadata.
+	NoPKCEMetadata bool
 }
 
 // Registration is a confidential client registered in advance with one
@@ -272,7 +275,7 @@ func (s *Server) mount() {
 	}
 	if p := sc.RegisteredPath; p != "" && p != sc.ASPath {
 		b := s.URL() + p
-		honest := func(w http.ResponseWriter, _ *http.Request) { writeASMeta(w, b, b, sc.AdvertiseIss) }
+		honest := func(w http.ResponseWriter, _ *http.Request) { listen.JSON(w, 200, asMetadata(b, b, sc)) }
 		mountAS(p, honest)
 		l.Handle("/.well-known/oauth-authorization-server"+p, honest)
 		l.Handle("/.well-known/openid-configuration"+p, honest)
@@ -300,13 +303,12 @@ func (s *Server) asMeta(w http.ResponseWriter, _ *http.Request) {
 	if sc.MetadataIssuer != "" {
 		issuer = sc.MetadataIssuer
 	}
-	writeASMeta(w, b, issuer, sc.AdvertiseIss)
+	listen.JSON(w, 200, asMetadata(b, issuer, sc))
 }
 
-// writeASMeta answers with the metadata of the server whose endpoints are
-// under b.
-func writeASMeta(w http.ResponseWriter, b, issuer string, advertiseIss bool) {
-	listen.JSON(w, 200, map[string]any{
+// asMetadata is the metadata of the server whose endpoints are under b.
+func asMetadata(b, issuer string, sc Scenario) map[string]any {
+	m := map[string]any{
 		"issuer":                                         issuer,
 		"authorization_endpoint":                         b + "/authorize",
 		"token_endpoint":                                 b + "/token",
@@ -321,8 +323,12 @@ func writeASMeta(w http.ResponseWriter, b, issuer string, advertiseIss bool) {
 		"subject_types_supported":                        []string{"public"},
 		"id_token_signing_alg_values_supported":          []string{"RS256"},
 		"client_id_metadata_document_supported":          true,
-		"authorization_response_iss_parameter_supported": advertiseIss,
-	})
+		"authorization_response_iss_parameter_supported": sc.AdvertiseIss,
+	}
+	if sc.NoPKCEMetadata {
+		delete(m, "code_challenge_methods_supported")
+	}
+	return m
 }
 
 func (s *Server) authorize(w http.ResponseWriter, r *http.Request) {

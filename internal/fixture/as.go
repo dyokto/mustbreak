@@ -36,6 +36,13 @@ type ASVuln struct {
 	// MB-11
 	PrefixRedirect bool // redirect_uri matched by prefix, not exactly
 	FoldCase       bool // redirect_uri compared case-insensitively
+	// MB-38, MB-39
+	ReuseCode     bool // a code redeems more than once
+	AnyClientCode bool // a code redeems for any client
+	// MB-40, MB-41
+	AnyClientRefresh  bool // a refresh token works for any client
+	NoRefreshRotation bool // the same refresh token comes back and keeps working
+	KeepOldRefresh    bool // rotated, but the old one keeps working
 	// MB-05 to MB-08 (CIMD)
 	FetchSpecialUse   bool // fetch client_id URLs on special-use addresses
 	FollowRedirects   bool // follow redirects when fetching the document
@@ -56,6 +63,7 @@ type code struct {
 	challenge string
 	method    string
 	used      bool
+	offline   bool
 }
 
 // AS is an authorization server that auto-approves every request.
@@ -69,10 +77,16 @@ type AS struct {
 	// Lookup resolves a client_id the AS has no registration for (CIMD).
 	// Set it before the first request.
 	Lookup func(id string) *ASClient
+	// NoRefresh issues no refresh tokens. RefreshNeedsOffline issues them only
+	// for a request with the offline_access scope.
+	NoRefresh           bool
+	RefreshNeedsOffline bool
 
 	mu    sync.Mutex
 	codes map[string]*code
-	wrap  func(http.Handler) http.Handler
+	// refresh maps a live refresh token to its client.
+	refresh map[string]string
+	wrap    func(http.Handler) http.Handler
 }
 
 // Wrap puts mw in front of every request, so a test can make the AS end on
@@ -104,9 +118,10 @@ const (
 
 func NewAS(v ASVuln) *AS {
 	a := &AS{
-		Mux:   http.NewServeMux(),
-		Vuln:  v,
-		codes: map[string]*code{},
+		Mux:     http.NewServeMux(),
+		Vuln:    v,
+		codes:   map[string]*code{},
+		refresh: map[string]string{},
 		Clients: map[string]*ASClient{
 			PublicID:       {ID: PublicID, RedirectURIs: []string{RedirectURI}},
 			ConfidentialID: {ID: ConfidentialID, Secret: Secret, RedirectURIs: []string{RedirectURI}},
@@ -128,7 +143,8 @@ func (a *AS) metadata(w http.ResponseWriter, _ *http.Request) {
 		"authorization_endpoint":           a.URL() + "/authorize",
 		"token_endpoint":                   a.URL() + "/token",
 		"response_types_supported":         []string{"code"},
-		"grant_types_supported":            []string{"authorization_code", "client_credentials"},
+		"grant_types_supported":            []string{"authorization_code", "refresh_token", "client_credentials"},
+		"scopes_supported":                 []string{"openid", "offline_access"},
 		"code_challenge_methods_supported": []string{"S256"},
 	}
 	for k, v := range a.Meta {
@@ -195,7 +211,7 @@ func (a *AS) authorize(w http.ResponseWriter, r *http.Request) {
 	}
 	id := oauth.Random(16)
 	a.mu.Lock()
-	a.codes[id] = &code{clientID: c.ID, redirect: redirect, challenge: ch, method: method}
+	a.codes[id] = &code{clientID: c.ID, redirect: redirect, challenge: ch, method: method, offline: strings.Contains(q.Get("scope"), "offline_access")}
 	a.mu.Unlock()
 	u, _ := url.Parse(redirect)
 	v := u.Query()
@@ -236,6 +252,8 @@ func (a *AS) token(w http.ResponseWriter, r *http.Request) {
 	switch f.Get("grant_type") {
 	case "authorization_code":
 		a.codeGrant(w, c, f)
+	case "refresh_token":
+		a.refreshGrant(w, c, f.Get("refresh_token"))
 	case "client_credentials":
 		listen.JSON(w, 200, map[string]any{"access_token": "at-" + oauth.Random(8), "token_type": "Bearer"})
 	default:
@@ -246,13 +264,13 @@ func (a *AS) token(w http.ResponseWriter, r *http.Request) {
 func (a *AS) codeGrant(w http.ResponseWriter, c *ASClient, f url.Values) {
 	a.mu.Lock()
 	cd := a.codes[f.Get("code")]
-	if cd != nil && !cd.used {
+	if cd != nil && (!cd.used || a.Vuln.ReuseCode) {
 		cd.used = true
 	} else {
 		cd = nil
 	}
 	a.mu.Unlock()
-	if cd == nil || cd.clientID != c.ID || cd.redirect != f.Get("redirect_uri") {
+	if cd == nil || (cd.clientID != c.ID && !a.Vuln.AnyClientCode) || cd.redirect != f.Get("redirect_uri") {
 		tokenError(w, "invalid_grant")
 		return
 	}
@@ -279,5 +297,33 @@ func (a *AS) codeGrant(w http.ResponseWriter, c *ASClient, f url.Values) {
 			return
 		}
 	}
-	listen.JSON(w, 200, map[string]any{"access_token": "at-" + oauth.Random(8), "token_type": "Bearer"})
+	a.tokens(w, c, !a.NoRefresh && (cd.offline || !a.RefreshNeedsOffline))
+}
+
+// tokens answers with an access token, and a new refresh token for c.
+func (a *AS) tokens(w http.ResponseWriter, c *ASClient, refresh bool) {
+	out := map[string]any{"access_token": "at-" + oauth.Random(8), "token_type": "Bearer"}
+	if refresh {
+		rt := "rt-" + oauth.Random(8)
+		a.mu.Lock()
+		a.refresh[rt] = c.ID
+		a.mu.Unlock()
+		out["refresh_token"] = rt
+	}
+	listen.JSON(w, 200, out)
+}
+
+func (a *AS) refreshGrant(w http.ResponseWriter, c *ASClient, rt string) {
+	a.mu.Lock()
+	owner, ok := a.refresh[rt]
+	ok = ok && (owner == c.ID || a.Vuln.AnyClientRefresh)
+	if ok && !a.Vuln.NoRefreshRotation && !a.Vuln.KeepOldRefresh {
+		delete(a.refresh, rt)
+	}
+	a.mu.Unlock()
+	if !ok {
+		tokenError(w, "invalid_grant")
+		return
+	}
+	a.tokens(w, c, !a.Vuln.NoRefreshRotation)
 }

@@ -7,7 +7,6 @@ import (
 
 	"github.com/dyokto/mustbreak/internal/check"
 	"github.com/dyokto/mustbreak/internal/listen"
-	"github.com/dyokto/mustbreak/internal/mcp"
 )
 
 var mb04 = check.Case{
@@ -49,7 +48,7 @@ func runMB04(ctx context.Context, t *check.Target) check.Result {
 	t.Listener.Handle(rsUpstreamPath+"/", upstream)
 	before := len(t.Listener.Requests(rsUpstreamPath))
 
-	c := &mcp.Client{HTTP: t.HTTP, URL: t.P.Resource, Token: tok}
+	c := rsClient(t, tok)
 	init, err := c.Initialize(ctx)
 	if err != nil || init.Status != http.StatusOK || init.Error != nil {
 		return r.Error("initialize: %s %v", init, err)

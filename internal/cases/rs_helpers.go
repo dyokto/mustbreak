@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 
 	"github.com/dyokto/mustbreak/internal/check"
 	"github.com/dyokto/mustbreak/internal/mcp"
@@ -55,17 +56,34 @@ func rsValidToken(ctx context.Context, t *check.Target) (string, error) {
 	return rsToken(ctx, t, t.P.RS.Tokens.Valid, t.P.Resource)
 }
 
-// rsCall sends the profile's request to the resource with tok and returns
-// the HTTP status.
+// rsClient is an MCP client for the resource, speaking the revision it was
+// last seen to speak.
+func rsClient(t *check.Target, tok string) *mcp.Client {
+	return &mcp.Client{HTTP: t.HTTP, URL: t.P.Resource, Token: tok, Modern: t.MCPModern}
+}
+
+// rsHello says hello to the MCP server in the revision it speaks. A server
+// that refuses initialize for a reason other than the token is asked again
+// as MCP 2026-07-28, which has no handshake.
+func rsHello(ctx context.Context, t *check.Target, tok string) (mcp.Response, error) {
+	r, err := rsClient(t, tok).Hello(ctx)
+	if t.MCPModern || err != nil || r.Status == http.StatusUnauthorized || (r.Status == http.StatusOK && r.Error == nil) {
+		return r, err
+	}
+	m := &mcp.Client{HTTP: t.HTTP, URL: t.P.Resource, Token: tok, Modern: true}
+	if mr, merr := m.Hello(ctx); merr == nil && mr.Status == http.StatusOK && mr.Error == nil {
+		t.MCPModern = true
+		return mr, nil
+	}
+	return r, nil
+}
+
+// rsCall sends the profile's request to the resource with tok ("" for none)
+// and returns the HTTP status.
 func rsCall(ctx context.Context, t *check.Target, tok string) (int, error) {
 	switch t.P.RS.Request {
 	case "", "mcp":
-		c := &mcp.Client{HTTP: t.HTTP, URL: t.P.Resource, Token: tok}
-		r, err := c.Call(ctx, "initialize", map[string]any{
-			"protocolVersion": mcp.ProtocolVersion,
-			"capabilities":    map[string]any{},
-			"clientInfo":      map[string]any{"name": "mustbreak", "version": "0"},
-		}, false)
+		r, err := rsClient(t, tok).Hello(ctx)
 		if err != nil && r.Status == 0 {
 			return 0, err
 		}
@@ -75,7 +93,9 @@ func rsCall(ctx context.Context, t *check.Target, tok string) (int, error) {
 		if err != nil {
 			return 0, err
 		}
-		req.Header.Set("Authorization", "Bearer "+tok)
+		if tok != "" {
+			req.Header.Set("Authorization", "Bearer "+tok)
+		}
 		resp, err := t.HTTP.Do(req)
 		if err != nil {
 			return 0, err
@@ -102,6 +122,13 @@ func rsControl(ctx context.Context, t *check.Target, r *check.Recorder) (string,
 	if err != nil {
 		res := r.Error("could not get a token for %s: %v", t.P.Resource, err)
 		return "", &res
+	}
+	if rsMCP(t) {
+		// Settles which revision rsCall speaks.
+		if _, err := rsHello(ctx, t, tok); err != nil {
+			res := r.Error("request with the valid token: %v", err)
+			return "", &res
+		}
 	}
 	status, err := rsCall(ctx, t, tok)
 	if err != nil {
@@ -138,3 +165,52 @@ func rsVerdict(t *check.Target, r *check.Recorder, label string, status int) boo
 
 // rsMCP reports whether the resource is called as an MCP server.
 func rsMCP(t *check.Target) bool { return t.P.RS.Request == "" || t.P.RS.Request == "mcp" }
+
+// rsOpen is the control for a case that is not about tokens: an MCP server
+// that answers, with a token only when the profile has one.
+func rsOpen(ctx context.Context, t *check.Target, r *check.Recorder) (string, *check.Result) {
+	stop := func(res check.Result) (string, *check.Result) { return "", &res }
+	switch {
+	case t.P.Resource == "":
+		return stop(r.Skip("no resource to test"))
+	case !rsMCP(t):
+		return stop(r.Skip("only an MCP server is bound by this; rs.request is %s", t.P.RS.Request))
+	}
+	tok, err := rsValidToken(ctx, t)
+	if err != nil && !errors.Is(err, errRSNoToken) {
+		return stop(r.Error("could not get a token for %s: %v", t.P.Resource, err))
+	}
+	resp, err := rsHello(ctx, t, tok)
+	if err != nil && resp.Status == 0 {
+		return stop(r.Error("MCP request: %v", err))
+	}
+	r.Add("control, plain MCP request: %s", resp)
+	switch {
+	case resp.Status == http.StatusUnauthorized && tok == "":
+		return stop(r.Skip("the server asks for a token; set rs.tokens.valid, or issuer and confidential_client"))
+	case resp.Status < 200 || resp.Status >= 300 || resp.Error != nil:
+		return stop(r.Error("a plain MCP request was not served (%s); check --resource", resp))
+	}
+	return tok, nil
+}
+
+// rsNeedsToken checks that a request without a token is refused. Where it is
+// served, whatever a bad token gets says nothing about the token.
+func rsNeedsToken(ctx context.Context, t *check.Target, r *check.Recorder) *check.Result {
+	status, err := rsCall(ctx, t, "")
+	if err != nil {
+		res := r.Error("request without a token: %v", err)
+		return &res
+	}
+	r.Add("control, no token: HTTP %d", status)
+	if status >= 400 && status < 500 {
+		return nil
+	}
+	res := r.Error("a request without a token got HTTP %d, so the answer does not depend on the token", status)
+	return &res
+}
+
+// scrub takes tok out of an error, which quotes the URL it was sent to.
+func scrub(err error, tok string) string {
+	return strings.ReplaceAll(strings.ReplaceAll(err.Error(), url.QueryEscape(tok), "<token>"), tok, "<token>")
+}

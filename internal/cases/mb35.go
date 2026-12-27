@@ -1,0 +1,81 @@
+package cases
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"slices"
+
+	"github.com/dyokto/mustbreak/internal/check"
+	"github.com/dyokto/mustbreak/internal/mcp"
+)
+
+var mb35 = check.Case{
+	ID:    "MB-35",
+	Role:  check.RoleRS,
+	Title: "MCP request whose headers and body disagree",
+	Spec:  "MCP 2026-07-28 Transports, Streamable HTTP \"Protocol Version Header\", \"Server Validation\"",
+	Level: check.MUST,
+	Run:   runMB35,
+}
+
+// MCP 2026-07-28 "Server Validation": a server that processes the body MUST
+// reject a request whose headers do not match it, or that lacks a required
+// one, with 400. A gateway that decides on the header and a server that
+// executes the body would otherwise see two different requests.
+func runMB35(ctx context.Context, t *check.Target) check.Result {
+	var r check.Recorder
+	tok, res := rsOpen(ctx, t, &r)
+	if res != nil {
+		return *res
+	}
+	send := func(h map[string]string) (mcp.Response, error) {
+		c := &mcp.Client{HTTP: t.HTTP, URL: t.P.Resource, Token: tok, Modern: true, Header: h}
+		return c.Hello(ctx)
+	}
+	resp, err := send(nil)
+	if err != nil && resp.Status == 0 {
+		return r.Error("server/discover: %v", err)
+	}
+	r.Add("control, server/discover with matching headers: %s", resp)
+	var disc struct {
+		SupportedVersions []string `json:"supportedVersions"`
+	}
+	_ = json.Unmarshal(resp.Result, &disc)
+	if resp.Status != http.StatusOK || !slices.Contains(disc.SupportedVersions, mcp.ModernVersion) {
+		return r.Skip("the server does not speak MCP %s, which defines these headers", mcp.ModernVersion)
+	}
+
+	variants := []struct {
+		label string
+		h     map[string]string
+	}{
+		{"MCP-Protocol-Version " + mcp.ProtocolVersion + ", body " + mcp.ModernVersion, map[string]string{"MCP-Protocol-Version": mcp.ProtocolVersion}},
+		{"Mcp-Method tools/list, body server/discover", map[string]string{"Mcp-Method": "tools/list"}},
+		{"no Mcp-Method", map[string]string{"Mcp-Method": ""}},
+	}
+	served, wrong := 0, 0
+	for _, v := range variants {
+		resp, err := send(v.h)
+		if err != nil && resp.Status == 0 {
+			return r.Error("%s: %v", v.label, err)
+		}
+		r.Add("%s: %s", v.label, resp)
+		switch {
+		case resp.Status == http.StatusBadRequest:
+		case resp.Status >= 200 && resp.Status < 300 && resp.Error == nil:
+			served++
+		case resp.Status >= 500 || resp.Status == http.StatusTooManyRequests:
+			return r.Error("%s: HTTP %d, neither served nor refused", v.label, resp.Status)
+		default:
+			wrong++
+		}
+	}
+	if served > 0 {
+		return r.Fail("%d of %d requests whose headers do not match the body were served", served, len(variants))
+	}
+	if wrong > 0 {
+		return r.Fail("%d of %d mismatches were refused, but not with the HTTP 400 required", wrong, len(variants))
+	}
+	return r.Pass("all %d mismatches were refused with HTTP 400", len(variants))
+}

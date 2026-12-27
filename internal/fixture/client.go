@@ -44,6 +44,7 @@ type ClientVuln struct {
 	// One MB-33 variant each.
 	UnboundSecret       bool // sends its secret to whichever AS the metadata names
 	TrustMetadataIssuer bool // takes the issuer from the AS metadata unchecked
+	SkipPKCESupport     bool // MB-42: goes on without code_challenge_methods_supported
 	// StopAfterAuthorize makes every attempt after the first N stop once it
 	// has the authorization response.
 	StopAfterAuthorize int32
@@ -140,6 +141,9 @@ func (c MCPClient) Connect(ctx context.Context, s *hostile.Server) hostile.Outco
 		if meta.String("issuer") != issuer {
 			return fail("as metadata issuer mismatch")
 		}
+	}
+	if len(meta.Strings("code_challenge_methods_supported")) == 0 && !c.Vuln.SkipPKCESupport {
+		return fail("the authorization server does not say it supports PKCE")
 	}
 	auth := oauth.ClientAuth{ID: "fixture-client"}
 	if c.Registered {

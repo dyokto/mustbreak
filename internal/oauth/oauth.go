@@ -123,7 +123,9 @@ type TokenResponse struct {
 	Description string
 	AccessToken string
 	IDToken     string
-	Raw         map[string]any
+	// RefreshToken is "" when none was issued.
+	RefreshToken string
+	Raw          map[string]any
 }
 
 func (t TokenResponse) String() string {
@@ -184,6 +186,7 @@ func Token(ctx context.Context, hc *http.Client, endpoint string, auth ClientAut
 	out.Description, _ = out.Raw["error_description"].(string)
 	out.AccessToken, _ = out.Raw["access_token"].(string)
 	out.IDToken, _ = out.Raw["id_token"].(string)
+	out.RefreshToken, _ = out.Raw["refresh_token"].(string)
 	return out, nil
 }
 

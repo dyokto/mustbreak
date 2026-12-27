@@ -15,7 +15,8 @@ func All() []check.Case {
 		mb01, mb02, mb03, mb04, mb05, mb06, mb07, mb08, mb09, mb10,
 		mb11, mb12, mb13, mb14, mb15, mb16, mb17, mb18, mb19, mb20,
 		mb21, mb22, mb23, mb24, mb25, mb26, mb27, mb28, mb29, mb30,
-		mb31, mb32, mb33,
+		mb31, mb32, mb33, mb34, mb35, mb36, mb37, mb38, mb39, mb40,
+		mb41, mb42, mb43,
 	}
 }
 

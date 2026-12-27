@@ -123,6 +123,13 @@ type RSVuln struct {
 	AcceptNone      bool // MB-18
 	HS256Confusion  bool // MB-18: HS256 keyed with the AS's public key PEM
 	PassThrough     bool // MB-04: forward the client's token upstream
+	AnyOrigin       bool // MB-34: no Origin check at all
+	OriginIsHost    bool // MB-34: compares Origin with Host, and never checks Host
+	IgnoreHeaders   bool // MB-35: runs the body whatever the headers say
+	SkipSignature   bool // MB-36
+	IgnoreExpiry    bool // MB-36
+	QueryToken      bool // MB-37
+	Open            bool // control failure: served without a token
 	OpaqueRejectAll bool // control failure: no token is ever served
 }
 
@@ -133,6 +140,12 @@ type RSConfig struct {
 	Audience string
 	// RefuseStatus answers refused tokens with this instead of 401.
 	RefuseStatus int
+	// OriginStatus answers a foreign Origin with this instead of 403.
+	OriginStatus int
+	// NoAuth is a server without authorization.
+	NoAuth bool
+	// Modern speaks MCP 2026-07-28 only.
+	Modern bool
 }
 
 // RS is an MCP server protected by TokenAS's tokens. tools/call calls
@@ -172,6 +185,9 @@ func (s *RS) valid(tok string) bool {
 	pub := s.AS.Signer.Key.Public().(*rsa.PublicKey)
 	switch j.Header["alg"] {
 	case "RS256":
+		if s.Vuln.SkipSignature {
+			break
+		}
 		if _, err := oauth.VerifyRS256(tok, pub); err != nil {
 			return false
 		}
@@ -193,7 +209,7 @@ func (s *RS) valid(tok string) bool {
 	default:
 		return false
 	}
-	if exp, _ := j.Claims["exp"].(float64); int64(exp) < time.Now().Unix() {
+	if exp, _ := j.Claims["exp"].(float64); int64(exp) < time.Now().Unix() && !s.Vuln.IgnoreExpiry {
 		return false
 	}
 	if s.Vuln.AnyAudience {
@@ -208,8 +224,19 @@ func (s *RS) valid(tok string) bool {
 }
 
 func (s *RS) mcp(w http.ResponseWriter, r *http.Request) {
+	if !s.originOK(r) {
+		status := http.StatusForbidden
+		if s.Config.OriginStatus != 0 {
+			status = s.Config.OriginStatus
+		}
+		w.WriteHeader(status)
+		return
+	}
 	tok, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-	if !s.valid(tok) {
+	if tok == "" && s.Vuln.QueryToken {
+		tok = r.URL.Query().Get("access_token")
+	}
+	if !s.Config.NoAuth && !s.valid(tok) && (tok != "" || !s.Vuln.Open) {
 		w.Header().Set("WWW-Authenticate", `Bearer error="invalid_token"`)
 		status := http.StatusUnauthorized
 		if s.Config.RefuseStatus != 0 {
@@ -225,10 +252,24 @@ func (s *RS) mcp(w http.ResponseWriter, r *http.Request) {
 	var msg struct {
 		ID     json.RawMessage `json:"id"`
 		Method string          `json:"method"`
+		Params struct {
+			Meta map[string]any `json:"_meta"`
+		} `json:"params"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&msg); err != nil {
 		w.WriteHeader(http.StatusBadRequest)
 		return
+	}
+	if s.Config.Modern {
+		ver, _ := msg.Params.Meta["io.modelcontextprotocol/protocolVersion"].(string)
+		if !s.Vuln.IgnoreHeaders && (r.Header.Get("MCP-Protocol-Version") != ver || r.Header.Get("Mcp-Method") != msg.Method) {
+			rpcError(w, http.StatusBadRequest, msg.ID, -32020)
+			return
+		}
+		if ver != "2026-07-28" {
+			rpcError(w, http.StatusBadRequest, msg.ID, -32022)
+			return
+		}
 	}
 	if len(msg.ID) == 0 {
 		w.WriteHeader(http.StatusAccepted)
@@ -242,6 +283,12 @@ func (s *RS) mcp(w http.ResponseWriter, r *http.Request) {
 			"capabilities":    map[string]any{"tools": map[string]any{}},
 			"serverInfo":      map[string]any{"name": "fixture", "version": "0"},
 		}
+	case "server/discover":
+		if !s.Config.Modern {
+			rpcError(w, http.StatusOK, msg.ID, -32601)
+			return
+		}
+		result = map[string]any{"resultType": "complete", "supportedVersions": []string{"2026-07-28"}, "capabilities": map[string]any{}}
 	case "tools/call":
 		text := "no upstream"
 		if s.Upstream != "" {
@@ -260,4 +307,21 @@ func (s *RS) mcp(w http.ResponseWriter, r *http.Request) {
 		result = map[string]any{"content": []any{map[string]any{"type": "text", "text": text}}}
 	}
 	listen.JSON(w, 200, map[string]any{"jsonrpc": "2.0", "id": msg.ID, "result": result})
+}
+
+// originOK lets through requests without an Origin and from the server's own
+// origin, and none whose Host is not the server's.
+func (s *RS) originOK(r *http.Request) bool {
+	if s.Vuln.AnyOrigin {
+		return true
+	}
+	o := r.Header.Get("Origin")
+	if s.Vuln.OriginIsHost {
+		return o == "" || o == "http://"+r.Host
+	}
+	return (o == "" || o == s.Server.URL) && "http://"+r.Host == s.Server.URL
+}
+
+func rpcError(w http.ResponseWriter, status int, id json.RawMessage, code int) {
+	listen.JSON(w, status, map[string]any{"jsonrpc": "2.0", "id": id, "error": map[string]any{"code": code, "message": "refused"}})
 }

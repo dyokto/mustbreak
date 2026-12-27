@@ -40,6 +40,10 @@ type Target struct {
 
 	Now func() time.Time
 
+	// MCPModern is set once the resource turned out to speak MCP 2026-07-28
+	// and not the revisions with an initialize handshake.
+	MCPModern bool
+
 	metaOnce sync.Once
 	meta     oauth.Metadata
 	metaErr  error

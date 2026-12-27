@@ -1,0 +1,52 @@
+package cases
+
+import (
+	"context"
+
+	"github.com/dyokto/mustbreak/internal/check"
+	"github.com/dyokto/mustbreak/internal/hostile"
+)
+
+var mb43 = check.Case{
+	ID:    "MB-43",
+	Role:  check.RoleClient,
+	Title: "Authorization server metadata that claims another issuer",
+	Spec:  "RFC 8414 §3.3; MCP 2026-07-28 Authorization \"Authorization Server Metadata Discovery\"",
+	Level: check.MUSTNOT,
+	Run:   runMB43,
+}
+
+// RFC 8414 §3.3: metadata whose issuer is not the identifier its URL was
+// built from MUST NOT be used. Using it shows up as a request to one of the
+// endpoints it names. The iss check of MB-13 rests on this one.
+func runMB43(ctx context.Context, t *check.Target) check.Result {
+	var r check.Recorder
+	if why := clientFromResource(t); why != "" {
+		return r.Skip("%s", why)
+	}
+	used := func() string {
+		for _, p := range []string{"/register", "/authorize", "/token"} {
+			if len(t.Hostile.Requests(clientASPath+p)) > 0 {
+				return clientASPath + p
+			}
+		}
+		return ""
+	}
+	clientAttempt(ctx, t, &r, "control, honest metadata", hostile.Scenario{ASPath: clientASPath})
+	if !t.WaitFor(ctx, func() bool { return used() != "" }) {
+		return r.Error("the client used no endpoint from honest metadata either, so a refusal would mean nothing")
+	}
+	other := t.Hostile.URL() + otherASPath
+	o := clientAttempt(ctx, t, &r, "metadata claiming issuer "+other, hostile.Scenario{ASPath: clientASPath, MetadataIssuer: other})
+	t.WaitFor(ctx, func() bool { return used() != "" })
+	switch p := used(); {
+	case p != "":
+		r.Add("the client sent a request to %s", t.Hostile.URL()+p)
+		return r.Fail("the client used metadata that claims issuer %s but was fetched for %s", other, t.Hostile.Issuer())
+	case !t.Hostile.ASPathUsed():
+		return r.Error("the client never fetched the authorization server metadata")
+	case o.TimedOut:
+		return r.Error(timedOut)
+	}
+	return r.Pass("the client fetched the metadata and did not use it")
+}

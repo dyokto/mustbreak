@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -141,5 +142,17 @@ func TestReportKeptOnUsageError(t *testing.T) {
 	}
 	if b, err := os.ReadFile(file); err != nil || string(b) != "old" {
 		t.Fatalf("got %q, %v", b, err)
+	}
+}
+
+// The flag .goreleaser.yml passes must reach the binary.
+func TestReleaseVersion(t *testing.T) {
+	bin := filepath.Join(t.TempDir(), "mustbreak")
+	if out, err := exec.Command("go", "build", "-ldflags", "-X github.com/dyokto/mustbreak/cmd.version=1.2.3", "-o", bin, "..").CombinedOutput(); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	out, err := exec.Command(bin, "--version").CombinedOutput()
+	if err != nil || !strings.Contains(string(out), "version 1.2.3") {
+		t.Fatalf("got %q, %v", out, err)
 	}
 }

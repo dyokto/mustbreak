@@ -26,9 +26,16 @@ import (
 	"github.com/dyokto/mustbreak/internal/report"
 )
 
-// version is set by the release build. go install has no such flag, so there
-// it comes from the module version.
-var version = moduleVersion()
+// version is set by the release build with -X, which only works on a variable
+// without an initializer that runs. go install has no such flag, so there it
+// comes from the module version.
+var version string
+
+func init() {
+	if version == "" {
+		version = moduleVersion()
+	}
+}
 
 func moduleVersion() string {
 	// A build in a checkout has no checksum, and its version is a guess.

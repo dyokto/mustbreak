@@ -261,7 +261,7 @@ jobs:
 
       - uses: ./
         with:
-          version: v0.2.0
+          version: v0.2.1
           args: list --json
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
@@ -278,7 +278,7 @@ jobs:
       # A real run, so its report is on this job's summary.
       - uses: ./
         with:
-          version: v0.2.0
+          version: v0.2.1
           args: pdp --url http://127.0.0.1:8181 --fail-on must
 
       - name: Check the report

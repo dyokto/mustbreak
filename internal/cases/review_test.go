@@ -215,3 +215,22 @@ func TestASMetadataCasesClientUnavailable(t *testing.T) {
 		expect(t, c, tg, check.Error)
 	}
 }
+
+// A 404 or 405 may be about the changed URL.
+func TestMB37OtherStatusIsUnclear(t *testing.T) {
+	for status, want := range map[int]check.Status{400: check.Pass, 401: check.Pass, 404: check.Error, 405: check.Error} {
+		_, _, p := rsFixture(t, fixture.RSVuln{})
+		tg := newTarget(t, p)
+		base := tg.HTTP.Transport
+		if base == nil {
+			base = http.DefaultTransport
+		}
+		tg.HTTP.Transport = roundTrip(func(r *http.Request) (*http.Response, error) {
+			if r.URL.Query().Has("access_token") {
+				return &http.Response{StatusCode: status, Header: http.Header{}, Body: http.NoBody, Request: r}, nil
+			}
+			return base.RoundTrip(r)
+		})
+		expect(t, mb37, tg, want)
+	}
+}

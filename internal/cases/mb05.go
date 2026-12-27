@@ -74,16 +74,15 @@ func runMB05(ctx context.Context, t *check.Target) check.Result {
 	if !separate {
 		return r.Error("the AS did not connect, but with public_url equal to private_url nothing shows it could reach the listener at all; give a public_url the AS can fetch")
 	}
-	note := ""
 	if !reach {
-		note = "; mustbreak itself got no answer from that URL, so check that its host and port lead to the listener from where the AS runs"
+		return r.Error("the AS did not connect to %s, but neither could mustbreak, so nothing shows that the URL leads to the listener; make its host resolve where mustbreak runs too", t.PrivateURL)
 	}
-	return r.Pass("the AS fetched a document from the public URL but not from %s, and did not redirect to the client%s", t.PrivateURL, note)
+	return r.Pass("the AS fetched a document from the public URL but not from %s, and did not redirect to the client", t.PrivateURL)
 }
 
 // privateReachable asks the private URL for a page of its own, to see that it
-// leads to mustbreak's listener at all. The host may only resolve where the
-// AS runs, so a no is worth a note and nothing more.
+// leads to mustbreak's listener at all. Without that, silence from the AS may
+// be a wrong host or port.
 func privateReachable(ctx context.Context, t *check.Target) bool {
 	path := "/mb-05/probe-" + oauth.Random(8)
 	hc := &http.Client{Timeout: 3 * time.Second, Transport: &http.Transport{

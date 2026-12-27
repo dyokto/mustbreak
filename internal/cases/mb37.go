@@ -2,6 +2,7 @@ package cases
 
 import (
 	"context"
+	"net/http"
 	"net/url"
 
 	"github.com/dyokto/mustbreak/internal/check"
@@ -48,7 +49,8 @@ func runMB37(ctx context.Context, t *check.Target) check.Result {
 	switch {
 	case resp.Status >= 200 && resp.Status < 300:
 		return r.Fail("the server took the access token from the URI query")
-	case resp.Status >= 400 && resp.Status < 500 && resp.Status != 429:
+	case resp.Status == http.StatusBadRequest, resp.Status == http.StatusUnauthorized, resp.Status == http.StatusForbidden:
+		// Any other 4xx may be about the changed URL, not about the token.
 		return r.Pass("the server did not take the access token from the URI query")
 	}
 	return r.Error("the request got HTTP %d, neither served nor refused", resp.Status)

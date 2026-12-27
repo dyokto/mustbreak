@@ -98,7 +98,7 @@ For an MCP gateway that asks an AuthZEN PDP before it forwards a call to one of 
 
 ## Limits of the cases as written
 
-- MB-05 to MB-08 and MB-21 to MB-23 need the AS to reach mustbreak's listener. A compliant AS will not fetch from a special-use address, so they need a `public_url` it will fetch from; otherwise they report `error`. For `private_url`, prefer a special-use address other than loopback (such as `host.docker.internal`): CIMD §10.7 lets a development setup fetch loopback URLs.
+- MB-05 to MB-08 and MB-21 to MB-23 need the AS to reach mustbreak's listener. A compliant AS will not fetch from a special-use address, so they need a `public_url` it will fetch from; otherwise they report `error`. For `private_url`, prefer a special-use address other than loopback (such as `host.docker.internal`): CIMD §10.7 lets a development setup fetch loopback URLs. MB-05 also needs `private_url` to work from where mustbreak runs; otherwise silence from the AS proves nothing and the case reports `error`.
 - MB-01 and MB-02 need a client that starts from the resource URL (`--run` or a manual connect). With `--run`, MB-12 can only check a forged `state`, and skips a client that sends PKCE; the two-session login CSRF needs `--login-url`. The hostile token endpoint checks PKCE, so a client protected by PKCE alone passes.
 - MB-01, MB-02, MB-12, MB-13, MB-33, MB-42 and MB-43 report `error` when `--run-timeout` ends an attempt before the client has done what the case looks for. A client that waits for input after it refuses needs to exit on its own.
 - MB-13 skips a `--login-url` client unless the profile sets `client.rfc9207`; RFC 9207 binds only clients that implement it.

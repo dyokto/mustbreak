@@ -37,3 +37,11 @@ func TestMB05Unreachable(t *testing.T) {
 	tg.PublicURL = "https://localhost:1"
 	expect(t, mb05, tg, check.Error)
 }
+
+// A private_url that leads nowhere explains the silence as well as a check
+// in the AS does.
+func TestMB05PrivateURLUnreachable(t *testing.T) {
+	tg := cimdTarget(t, fixture.ASVuln{})
+	tg.PrivateURL = "https://127.0.0.1:1"
+	expect(t, mb05, tg, check.Error)
+}

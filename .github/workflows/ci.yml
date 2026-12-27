@@ -261,8 +261,28 @@ jobs:
 
       - uses: ./
         with:
-          version: v0.1.6
+          version: v0.2.0
           args: list --json
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Start a PDP
+        run: |
+          go build -o "$RUNNER_TEMP/pdp" ./e2e/pdp
+          "$RUNNER_TEMP/pdp" --listen 127.0.0.1:8181 >"$RUNNER_TEMP/pdp.log" 2>&1 &
+          curl -s --retry 20 --retry-connrefused --retry-delay 1 -o /dev/null http://127.0.0.1:8181/
+
+      # A real run, so its report is on this job's summary.
+      - uses: ./
+        with:
+          version: v0.2.0
+          args: pdp --url http://127.0.0.1:8181 --fail-on must
+
+      - name: Check the report
+        run: grep 'pass | MUST' "$RUNNER_TEMP/mustbreak/report.md"
 
   lint:
     name: Lint

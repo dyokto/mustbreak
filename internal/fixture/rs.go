@@ -157,8 +157,12 @@ type RSConfig struct {
 	// HeaderStatus answers headers that contradict the body with this instead
 	// of 400.
 	HeaderStatus int
-	// HeaderCode is the JSON-RPC error code sent with it, -32020 if 0.
+	// HeaderCode is the JSON-RPC error code sent with it, -32020 if 0. With
+	// HeaderBare there is no JSON-RPC error.
 	HeaderCode int
+	HeaderBare bool
+	// VersionCode is sent instead when only the version is wrong.
+	VersionCode int
 	// Version is the revision initialize negotiates, 2025-11-25 if empty.
 	Version string
 	// Modern speaks MCP 2026-07-28 only.
@@ -287,7 +291,15 @@ func (s *RS) mcp(w http.ResponseWriter, r *http.Request) {
 		badMethod := method != "" && method != msg.Method && !s.Vuln.IgnoreMethodHeader
 		noMethod := method == "" && !s.Vuln.OptionalMethod
 		if !s.Vuln.IgnoreHeaders && (badVersion || badMethod || noMethod) {
-			rpcError(w, cmp.Or(s.Config.HeaderStatus, http.StatusBadRequest), msg.ID, cmp.Or(s.Config.HeaderCode, -32020))
+			status, code := cmp.Or(s.Config.HeaderStatus, http.StatusBadRequest), cmp.Or(s.Config.HeaderCode, -32020)
+			if badVersion && !badMethod && !noMethod {
+				code = cmp.Or(s.Config.VersionCode, code)
+			}
+			if s.Config.HeaderBare {
+				w.WriteHeader(status)
+				return
+			}
+			rpcError(w, status, msg.ID, code)
 			return
 		}
 		if ver != "2026-07-28" {

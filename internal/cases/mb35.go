@@ -75,10 +75,11 @@ func runMB35(ctx context.Context, t *check.Target) check.Result {
 		}
 		r.Add("%s: %s", v.label, resp)
 		switch {
-		// Any other code refuses the request for something else, such as a
-		// missing session. An intermediary may leave the error out, and a server
-		// that dropped the older revision may say that instead.
-		case resp.Status == http.StatusBadRequest && (resp.Error == nil || resp.Error.Code == headerMismatch || resp.Error.Code == unsupportedVersion):
+		// An intermediary need not send a JSON-RPC error. Any other code refuses
+		// the request for something else, such as a missing session.
+		case resp.Status == http.StatusBadRequest && (resp.Error == nil || resp.Error.Code == headerMismatch):
+		// The server may have dropped the revision that the header names.
+		case resp.Status == http.StatusBadRequest && v.h["MCP-Protocol-Version"] != "" && resp.Error.Code == unsupportedVersion:
 		case resp.Status >= 200 && resp.Status < 300 && resp.Error == nil:
 			served++
 		case resp.Status >= 500 || resp.Status == http.StatusTooManyRequests:

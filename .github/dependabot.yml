@@ -34,3 +34,11 @@ updates:
       # demo is pinned to vhs v0.12.1 (see .github/workflows/demo.yml).
       - dependency-name: charmbracelet/vhs-action
         update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: npm
+    directory: /website
+    schedule:
+      interval: monthly
+    groups:
+      npm:
+        patterns: ["*"]

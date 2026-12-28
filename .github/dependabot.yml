@@ -43,3 +43,10 @@ updates:
       npm:
         patterns: ["*"]
         update-types: [minor, patch]
+
+  - package-ecosystem: gomod
+    directory: /e2e/gosdk-client
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "chore"

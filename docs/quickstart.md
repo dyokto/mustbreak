@@ -161,8 +161,14 @@ PASS   MB-42  MUST      Authorization server metadata without code_challenge_met
               the client fetched the metadata and went no further
 PASS   MB-43  MUST NOT  Authorization server metadata that claims another issuer
               the client fetched the metadata and did not use it
+SKIP   MB-45  MUST      ID Token from another issuer or for another client
+              an ID Token that is not a JWT changed nothing: the client does not read the ID Token, or a refused login looks like a good one from outside
+SKIP   MB-46  MUST      Expired ID Token
+              an ID Token that is not a JWT changed nothing: the client does not read the ID Token, or a refused login looks like a good one from outside
+SKIP   MB-47  MUST      ID Token with the wrong nonce, or none
+              an ID Token that is not a JWT changed nothing: the client does not read the ID Token, or a refused login looks like a good one from outside
 
-8 cases: 5 pass, 0 fail, 3 skip, 0 error
+11 cases: 5 pass, 0 fail, 6 skip, 0 error
 ```
 
 A `skip` is not a pass: the client lacks the feature the case attacks, or the setup cannot exercise it. Stop the two PDPs with `kill %1 %2` when you are done.

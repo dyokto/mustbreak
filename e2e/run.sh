@@ -34,7 +34,7 @@ done
 # table in docs/interop.md stays checked.
 "$bin" as --profile e2e/dex-as.yaml --case MB-05,MB-06,MB-07,MB-08,MB-09,MB-10,MB-11,MB-19,MB-38,MB-39,MB-40,MB-41 --json >"$work/as.json"
 login='http://127.0.0.1:5556/dex/auth?client_id=mb-confidential&redirect_uri=https%3A%2F%2Fclient.mustbreak.invalid%2Fcallback&response_type=code&scope=openid+email+profile&connector_id=mustbreak&state=mb-e2e'
-"$bin" client --profile e2e/dex-client.yaml --login-url "$login" --case MB-17 --json >"$work/client.json"
+"$bin" client --profile e2e/dex-client.yaml --login-url "$login" --case MB-17,MB-45,MB-46,MB-47 --json >"$work/client.json"
 
 jq -r '.results[] | "\(.id) \(.status)"' "$work/as.json" "$work/client.json" >"$work/got.txt"
 if ! diff -u "$expect" "$work/got.txt"; then

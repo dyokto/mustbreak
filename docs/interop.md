@@ -46,7 +46,7 @@ Everything not listed below is the server's default. Cases that need a code log 
   <img alt="Grid of e2e results, one row per case and one column per implementation, drawn from the files in e2e/expect. The tables on this page list the same statuses." src="img/results-light.svg" width="100%">
 </picture>
 
-The client cases dex runs as an OIDC client (MB-17) are in [e2e/expect/](../e2e/expect): v2.46.1 fails it, master passes since [dexidp/dex#4828](https://github.com/dexidp/dex/pull/4828).
+The client cases dex runs as an OIDC client (MB-17, MB-45 to MB-47) are in [e2e/expect/](../e2e/expect): v2.46.1 fails MB-17, master passes since [dexidp/dex#4828](https://github.com/dexidp/dex/pull/4828). Both pass MB-45 and MB-46, and skip MB-47 because dex sends no `nonce`.
 
 ### Notes
 
@@ -82,6 +82,9 @@ The other roles run on loopback, without the two docker networks. Each script co
 | MB-04 Client's token passed through upstream | MUST NOT | FastMCP 4.2.11 proxy | pass |
 | MB-03, MB-18 | MUST | FastMCP 4.2.11 | pass |
 | MB-12 Attacker's authorization response in the victim's session | MUST | oauth2-proxy v7.15.6 | pass |
+| MB-45 ID Token from another issuer or for another client | MUST | oauth2-proxy v7.15.6 | pass |
+| MB-46 Expired ID Token | MUST | oauth2-proxy v7.15.6 | pass |
+| MB-47 ID Token with the wrong `nonce`, or none | MUST | oauth2-proxy v7.15.6 | skip: sends no `nonce` |
 | MB-13 Wrong or missing `iss` | MUST | go-sdk v1.9.0 | pass |
 | MB-18 `alg: none` and HS256 keyed with the AS's public key | MUST | FastMCP 4.2.7 | pass |
 | MB-33 Pre-registered secret and another authorization server | MUST NOT | go-sdk v1.9.0 | pass (3) |

@@ -67,7 +67,7 @@ Conformance suites check that an implementation does what the spec describes. mu
 | MCP server / resource server | 8 | A request from another web origin (DNS rebinding), headers that contradict the body, a token for another resource, a garbage, altered or expired token, `alg: none` and HS256 key confusion, a token in the query string, token passthrough to an upstream API, a protected field name with a space, other case or a fullwidth character |
 | Workload that takes WIMSE credentials | 5 | A WIT without proof of possession, a WPT made for another hop, a WIT that is expired, from another issuer or trust domain, or names a user |
 | MCP gateway with an AuthZEN PDP (COAZ-MCP) | 4, not asserted | Calls the PDP cannot tie to one MCP server, a server that claims to be another |
-| MCP client, OAuth web client | 8 | Metadata for another resource, authorization server metadata with another `issuer` or without PKCE support, metadata that names another authorization server (does the client secret go there?), a swapped authorization response (login CSRF), a wrong `iss`, a UserInfo `sub` that is not the ID Token's |
+| MCP client, OAuth web client | 11 | Metadata for another resource, authorization server metadata with another `issuer` or without PKCE support, metadata that names another authorization server (does the client secret go there?), a swapped authorization response (login CSRF), a wrong `iss`, a UserInfo `sub` that is not the ID Token's, an ID Token that is expired, for another client or with the wrong nonce |
 | AuthZEN PDP | 1 | Requests missing a required attribute, a batch with a broken item |
 
 <picture>
@@ -165,11 +165,11 @@ The Markdown report goes to the job summary; `summary: "false"` turns that off.
 
 ## Cases
 
-44 cases. Level is the strongest keyword the cited spec text uses. [docs/cases.md](docs/cases.md) has, for every case, the RFC or spec section it enforces, the refusal it expects, and the spec versions the sections were checked against.
+47 cases. Level is the strongest keyword the cited spec text uses. [docs/cases.md](docs/cases.md) has, for every case, the RFC or spec section it enforces, the refusal it expects, and the spec versions the sections were checked against.
 
 - [Authorization server](docs/cases.md#authorization-server-mustbreak-as) (`mustbreak as`), 18 cases: MB-05 to MB-11, MB-14 to MB-16, MB-19, MB-21 to MB-23, MB-38 to MB-41
 - [Resource server / MCP server](docs/cases.md#resource-server--mcp-server-mustbreak-rs) (`mustbreak rs`), 17 cases: MB-03, MB-04, MB-18, MB-24 to MB-32, MB-34 to MB-37, MB-44
-- [Client](docs/cases.md#client-mustbreak-client) (`mustbreak client`), 8 cases: MB-01, MB-02, MB-12, MB-13, MB-17, MB-33, MB-42, MB-43
+- [Client](docs/cases.md#client-mustbreak-client) (`mustbreak client`), 11 cases: MB-01, MB-02, MB-12, MB-13, MB-17, MB-33, MB-42, MB-43, MB-45 to MB-47
 - [AuthZEN PDP](docs/cases.md#authzen-pdp-mustbreak-pdp) (`mustbreak pdp`), 1 case: MB-20
 
 The WIMSE and COAZ-MCP cases follow drafts:

@@ -86,6 +86,9 @@ var rows = []row{
 	{"MB-33", "Secret sent to another AS", "client"},
 	{"MB-42", "AS without PKCE support", "client"},
 	{"MB-43", "Metadata of another issuer", "client"},
+	{"MB-45", "ID Token iss or aud wrong", "client"},
+	{"MB-46", "Expired ID Token", "client"},
+	{"MB-47", "Wrong or missing nonce", "client"},
 	{"MB-20", "Incomplete AuthZEN request", "pdp"},
 }
 

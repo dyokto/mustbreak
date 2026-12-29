@@ -48,6 +48,10 @@ type Scenario struct {
 	UserinfoSub string // default: IDTokenSub
 	// UserinfoName goes into the UserInfo name and email. Default: UserinfoSub.
 	UserinfoName string
+	// IDTokenClaims replaces claims of the ID Token; a nil value leaves the
+	// claim out. IDTokenRaw, when set, is sent instead of an ID Token.
+	IDTokenClaims map[string]any
+	IDTokenRaw    string
 
 	// ASPath puts the authorization server under its own path (issuer
 	// URL()+ASPath), so a request for its metadata can only come from a
@@ -435,10 +439,21 @@ func (s *Server) token(w http.ResponseWriter, r *http.Request) {
 	}
 	now := time.Now()
 	at := "mbat-" + oauth.Random(16)
-	idt, _ := s.signer.Sign("", map[string]any{
+	claims := map[string]any{
 		"iss": s.URL() + sc.ASPath, "sub": sc.IDTokenSub, "aud": clientID, "nonce": a.Nonce,
 		"iat": now.Unix(), "exp": now.Add(10 * time.Minute).Unix(), "email": sc.IDTokenSub + "@mustbreak.invalid",
-	})
+	}
+	for k, v := range sc.IDTokenClaims {
+		if v == nil {
+			delete(claims, k)
+			continue
+		}
+		claims[k] = v
+	}
+	idt, _ := s.signer.Sign("", claims)
+	if sc.IDTokenRaw != "" {
+		idt = sc.IDTokenRaw
+	}
 	s.mu.Lock()
 	s.tokens[at] = true
 	s.issued = append(s.issued, code)

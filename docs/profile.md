@@ -22,6 +22,11 @@ resource: https://mcp.example/mcp
 rs:
   tokens: { valid: "...", other_resource: "...", expired: "..." }   # or fetched with client_credentials and `resource`, except `expired` (MB-36)
   upstream: { tool: fetch, arguments: { url: "https://mb.example/upstream" } }
+  protected:                       # an item the caller may read but not write (MB-44)
+    name: _layout                  # the server refuses to write this one
+    allowed: note                  # and writes this one
+    write: { tool: update_post, arguments: { id: 1, meta: { "{name}": "{value}" } } }
+    read: { tool: get_post_meta, arguments: { id: 1, key: "{name}" } }   # returns that item only
   gateway:                         # an MCP gateway in front of mustbreak's two servers (MB-29 to MB-32)
     a: { id: "https://a.example/mcp", prefix: a_ }   # the identifier and tool name prefix the gateway uses
     b: { id: "https://b.example/mcp", prefix: b_ }   # or `url`, when each server has its own URL

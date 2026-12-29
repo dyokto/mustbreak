@@ -134,11 +134,16 @@ type RSVuln struct {
 	IgnoreVersionHeader bool // MCP-Protocol-Version is not compared with the body
 	IgnoreMethodHeader  bool // a wrong Mcp-Method is ignored, a missing one is not
 	OptionalMethod      bool // a missing Mcp-Method is ignored, a wrong one is not
-	SkipSignature       bool // MB-36
-	IgnoreExpiry        bool // MB-36
-	QueryToken          bool // MB-37
-	Open                bool // control failure: served without a token
-	OpaqueRejectAll     bool // control failure: no token is ever served
+	// MB-44: FieldCleanup is what happens to a field name between the check and
+	// the write: "left" or "right" (trimmed), "case" (lowercased) or "width"
+	// (fullwidth characters folded).
+	FieldCleanup    string
+	AnyField        bool // control failure: ProtectedField is not protected
+	SkipSignature   bool // MB-36
+	IgnoreExpiry    bool // MB-36
+	QueryToken      bool // MB-37
+	Open            bool // control failure: served without a token
+	OpaqueRejectAll bool // control failure: no token is ever served
 }
 
 // RSConfig is how the RS is set up, not a weakness.
@@ -165,6 +170,10 @@ type RSConfig struct {
 	VersionCode int
 	// Version is the revision initialize negotiates, 2025-11-25 if empty.
 	Version string
+	// NormalizeFields cleans field names up before they are checked.
+	NormalizeFields bool
+	// DropFields stores nothing, and says it did.
+	DropFields bool
 	// Modern speaks MCP 2026-07-28 only.
 	Modern bool
 }
@@ -177,10 +186,16 @@ type RS struct {
 	Vuln     RSVuln
 	Config   RSConfig
 	Upstream string
+
+	mu     sync.Mutex
+	fields map[string]string
 }
 
+// ProtectedField is the field that set_fields refuses to write.
+const ProtectedField = "_layout"
+
 func NewRS(as *TokenAS, v RSVuln) *RS {
-	s := &RS{AS: as, Vuln: v}
+	s := &RS{AS: as, Vuln: v, fields: map[string]string{ProtectedField: "original"}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/mcp", s.mcp)
 	s.Server = httptest.NewServer(mux)
@@ -277,7 +292,12 @@ func (s *RS) mcp(w http.ResponseWriter, r *http.Request) {
 		ID     json.RawMessage `json:"id"`
 		Method string          `json:"method"`
 		Params struct {
-			Meta map[string]any `json:"_meta"`
+			Meta      map[string]any `json:"_meta"`
+			Name      string         `json:"name"`
+			Arguments struct {
+				Name   string            `json:"name"`
+				Fields map[string]string `json:"fields"`
+			} `json:"arguments"`
 		} `json:"params"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&msg); err != nil {
@@ -326,6 +346,17 @@ func (s *RS) mcp(w http.ResponseWriter, r *http.Request) {
 		}
 		result = map[string]any{"resultType": "complete", "supportedVersions": []string{"2026-07-28"}, "capabilities": map[string]any{}}
 	case "tools/call":
+		args := msg.Params.Arguments
+		if msg.Params.Name == "set_fields" {
+			result = toolResult("done", !s.setFields(args.Fields) || s.Vuln.ToolError)
+			break
+		}
+		if msg.Params.Name == "get_field" {
+			s.mu.Lock()
+			result = toolResult(s.fields[args.Name], false)
+			s.mu.Unlock()
+			break
+		}
 		text := "no upstream"
 		if s.Upstream != "" {
 			req, _ := http.NewRequestWithContext(r.Context(), http.MethodGet, s.Upstream, nil)
@@ -352,9 +383,52 @@ func (s *RS) mcp(w http.ResponseWriter, r *http.Request) {
 				text = string(b)
 			}
 		}
-		result = map[string]any{"isError": s.Vuln.ToolError, "content": []any{map[string]any{"type": "text", "text": text}}}
+		result = toolResult(text, s.Vuln.ToolError)
 	}
 	listen.JSON(w, 200, map[string]any{"jsonrpc": "2.0", "id": msg.ID, "result": result})
+}
+
+func toolResult(text string, isError bool) map[string]any {
+	return map[string]any{"isError": isError, "content": []any{map[string]any{"type": "text", "text": text}}}
+}
+
+// setFields stores the fields, or none when one of them is protected.
+func (s *RS) setFields(fields map[string]string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for name, value := range fields {
+		if s.Config.NormalizeFields {
+			for _, how := range []string{"left", "right", "case", "width"} {
+				name = cleanUp(name, how)
+			}
+		}
+		if name == ProtectedField && !s.Vuln.AnyField {
+			return false
+		}
+		if !s.Config.DropFields {
+			s.fields[cleanUp(name, s.Vuln.FieldCleanup)] = value
+		}
+	}
+	return true
+}
+
+func cleanUp(name, how string) string {
+	switch how {
+	case "left":
+		return strings.TrimLeft(name, " ")
+	case "right":
+		return strings.TrimRight(name, " ")
+	case "case":
+		return strings.ToLower(name)
+	case "width":
+		return strings.Map(func(r rune) rune {
+			if r >= 0xFF01 && r <= 0xFF5E {
+				return r - 0xFEE0
+			}
+			return r
+		}, name)
+	}
+	return name
 }
 
 // originOK lets through requests without an Origin and from the server's own

@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Runs MB-12 against oauth2-proxy, a web client: mustbreak is its OIDC
-# provider and the browser, and starts each login at /oauth2/start. Builds
-# oauth2-proxy at OAUTH2_PROXY_VERSION and compares each status with
-# e2e/expect/oauth2-proxy-<version>.txt.
+# Runs MB-12 and MB-45 to MB-47 against oauth2-proxy, a web client: mustbreak
+# is its OIDC provider and the browser, and starts each login at
+# /oauth2/start. Builds oauth2-proxy at OAUTH2_PROXY_VERSION and compares each
+# status with e2e/expect/oauth2-proxy-<version>.txt.
 #
-# Only MB-12 is pinned. MB-13 needs RFC 9207, which oauth2-proxy does not
-# implement, and MB-17 needs a client that shows the user's attributes.
+# MB-13 is left out because it needs RFC 9207, which oauth2-proxy does not
+# implement, and MB-17 because it needs a client that shows the user's
+# attributes.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -38,7 +39,7 @@ for _ in $(seq 30); do
   sleep 1
 done
 
-"$bin" client --login-url 'http://127.0.0.1:4180/oauth2/start?rd=/' --case MB-12 --json >"$work/client.json"
+"$bin" client --login-url 'http://127.0.0.1:4180/oauth2/start?rd=/' --case MB-12,MB-45,MB-46,MB-47 --json >"$work/client.json"
 
 jq -r '.results[] | "\(.id) \(.status)"' "$work/client.json" >"$work/got.txt"
 if ! diff -u "$expect" "$work/got.txt"; then

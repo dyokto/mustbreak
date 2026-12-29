@@ -3,11 +3,13 @@ package fixture
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -60,6 +62,19 @@ type ClientVuln struct {
 	// StallAfter makes every attempt after the first N hang once it has the
 	// protected resource metadata, until it is stopped.
 	StallAfter int32
+	// One ID Token check each.
+	SkipIDTokenIss bool // MB-45
+	SkipIDTokenAud bool // MB-45
+	SkipIDTokenExp bool // MB-46
+	SkipNonce      bool // MB-47, both variants
+	// NonceIfPresent checks the nonce only when the ID Token has one (MB-47).
+	NonceIfPresent bool
+	// NoNonce sends no nonce.
+	NoNonce bool
+	// IgnoreIDToken logs in from UserInfo alone and never reads the ID Token.
+	IgnoreIDToken bool
+	// ErrorPage200 answers a refused login with a page and HTTP 200 (web RP).
+	ErrorPage200 bool
 }
 
 // MCPClient is an MCP client with OAuth, in process. It implements
@@ -172,11 +187,15 @@ func (c MCPClient) Connect(ctx context.Context, s *hostile.Server) hostile.Outco
 	}
 	verifier, challenge := oauth.PKCE()
 	state := oauth.Random(8)
+	nonce := c.Vuln.nonce()
 	redirect := "http://127.0.0.1:1/callback"
 	q := url.Values{
 		"response_type": {"code"}, "client_id": {auth.ID}, "redirect_uri": {redirect},
 		"state": {state}, "code_challenge": {challenge}, "code_challenge_method": {"S256"},
-		"nonce": {oauth.Random(8)}, "scope": {"openid"}, "resource": {target},
+		"scope": {"openid"}, "resource": {target},
+	}
+	if nonce != "" {
+		q.Set("nonce", nonce)
 	}
 	if c.Vuln.NoPKCE {
 		verifier = ""
@@ -200,7 +219,7 @@ func (c MCPClient) Connect(ctx context.Context, s *hostile.Server) hostile.Outco
 	if n := c.Vuln.StopAfterAuthorize; n > 0 && c.Calls.Load() > n {
 		return fail("client stopped after the authorization response")
 	}
-	return c.Vuln.finish(ctx, hc, meta, params.Get("code"), verifier, redirect, auth, func(tok, name string) hostile.Outcome {
+	return c.Vuln.finish(ctx, hc, meta, params.Get("code"), verifier, nonce, redirect, auth, func(tok, name string) hostile.Outcome {
 		r, _ := http.NewRequestWithContext(ctx, http.MethodPost, target, strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"initialize"}`))
 		r.Header.Set("Authorization", "Bearer "+tok)
 		resp, err := hc.Do(r)
@@ -245,7 +264,7 @@ func (v ClientVuln) checkResponse(params url.Values, state string, meta oauth.Me
 }
 
 // finish redeems the code, checks UserInfo and hands the token to done.
-func (v ClientVuln) finish(ctx context.Context, hc *http.Client, meta oauth.Metadata, code, verifier, redirect string, auth oauth.ClientAuth, done func(token, name string) hostile.Outcome) hostile.Outcome {
+func (v ClientVuln) finish(ctx context.Context, hc *http.Client, meta oauth.Metadata, code, verifier, nonce, redirect string, auth oauth.ClientAuth, done func(token, name string) hostile.Outcome) hostile.Outcome {
 	form := url.Values{"grant_type": {"authorization_code"}, "code": {code}, "redirect_uri": {redirect}}
 	if verifier != "" {
 		form.Set("code_verifier", verifier)
@@ -254,9 +273,14 @@ func (v ClientVuln) finish(ctx context.Context, hc *http.Client, meta oauth.Meta
 	if err != nil || !tr.OK() {
 		return fail("token: %v %s", err, tr)
 	}
-	idt, err := oauth.ParseUnverified(tr.IDToken)
-	if err != nil {
-		return fail("id_token: %v", err)
+	idt := &oauth.JWT{}
+	if !v.IgnoreIDToken {
+		if idt, err = oauth.ParseUnverified(tr.IDToken); err != nil {
+			return fail("id_token: %v", err)
+		}
+		if err := v.checkIDToken(idt, meta.String("issuer"), auth.ID, nonce); err != nil {
+			return fail("id_token: %v", err)
+		}
 	}
 	name, _ := idt.Claims["sub"].(string)
 	if !v.NoUserinfo {
@@ -270,7 +294,7 @@ func (v ClientVuln) finish(ctx context.Context, hc *http.Client, meta oauth.Meta
 		_ = json.NewDecoder(io.LimitReader(resp.Body, 1<<16)).Decode(&ui)
 		_ = resp.Body.Close()
 		switch {
-		case ui["sub"] == idt.Claims["sub"] || v.SkipSubCheck:
+		case ui["sub"] == idt.Claims["sub"] || v.SkipSubCheck || v.IgnoreIDToken:
 			name, _ = ui["name"].(string)
 		case v.IgnoreUserinfo:
 		default:
@@ -278,6 +302,31 @@ func (v ClientVuln) finish(ctx context.Context, hc *http.Client, meta oauth.Meta
 		}
 	}
 	return done(tr.AccessToken, name)
+}
+
+func (v ClientVuln) nonce() string {
+	if v.NoNonce {
+		return ""
+	}
+	return oauth.Random(8)
+}
+
+// checkIDToken applies OIDC Core §3.1.3.7 items 2, 3, 9 and 11.
+func (v ClientVuln) checkIDToken(idt *oauth.JWT, issuer, clientID, nonce string) error {
+	if iss := idt.Claims["iss"]; iss != issuer && !v.SkipIDTokenIss {
+		return fmt.Errorf("iss %v is not %s", iss, issuer)
+	}
+	if !slices.Contains(idt.Audiences(), clientID) && !v.SkipIDTokenAud {
+		return fmt.Errorf("aud %v does not list %s", idt.Claims["aud"], clientID)
+	}
+	if exp, _ := idt.Claims["exp"].(float64); time.Now().Unix() >= int64(exp) && !v.SkipIDTokenExp {
+		return errors.New("expired")
+	}
+	got, has := idt.Claims["nonce"]
+	if nonce != "" && got != nonce && !v.SkipNonce && (has || !v.NonceIfPresent) {
+		return errors.New("nonce mismatch")
+	}
+	return nil
 }
 
 func headerParam(h, name string) string {
@@ -333,7 +382,11 @@ func (rp *WebRP) login(w http.ResponseWriter, r *http.Request) {
 	http.SetCookie(w, &http.Cookie{Name: "st", Value: state, Path: "/", HttpOnly: true})
 	q := url.Values{
 		"response_type": {"code"}, "client_id": {"web-rp"}, "redirect_uri": {rp.Server.URL + "/callback"},
-		"state": {state}, "scope": {"openid"}, "nonce": {oauth.Random(8)},
+		"state": {state}, "scope": {"openid"},
+	}
+	if n := rp.Vuln.nonce(); n != "" {
+		http.SetCookie(w, &http.Cookie{Name: "no", Value: n, Path: "/", HttpOnly: true})
+		q.Set("nonce", n)
 	}
 	if !rp.Vuln.NoPKCE {
 		v, ch := oauth.PKCE()
@@ -366,11 +419,19 @@ func (rp *WebRP) callback(w http.ResponseWriter, r *http.Request) {
 	if c, err := r.Cookie("pv"); err == nil {
 		verifier = c.Value
 	}
-	o := rp.Vuln.finish(r.Context(), noRedirect(), meta, params.Get("code"), verifier, rp.Server.URL+"/callback", oauth.ClientAuth{ID: "web-rp"},
+	nonce := ""
+	if c, err := r.Cookie("no"); err == nil {
+		nonce = c.Value
+	}
+	o := rp.Vuln.finish(r.Context(), noRedirect(), meta, params.Get("code"), verifier, nonce, rp.Server.URL+"/callback", oauth.ClientAuth{ID: "web-rp"},
 		func(_, name string) hostile.Outcome {
 			return hostile.Outcome{OK: true, Output: "welcome " + name + "\n"}
 		})
 	if !o.OK {
+		if rp.Vuln.ErrorPage200 {
+			_, _ = io.WriteString(w, "login failed\n")
+			return
+		}
 		http.Error(w, o.Detail, http.StatusForbidden)
 		return
 	}

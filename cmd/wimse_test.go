@@ -37,8 +37,8 @@ func TestWIMSEProfile(t *testing.T) {
 		want map[string]int
 		trip bool
 	}{
-		{fixture.WorkloadVuln{}, map[string]int{"pass": 5, "skip": 11, "fail": 0, "error": 0}, false},
-		{fixture.WorkloadVuln{BearerHeader: true}, map[string]int{"pass": 4, "skip": 11, "fail": 1, "error": 0}, true},
+		{fixture.WorkloadVuln{}, map[string]int{"pass": 5, "skip": 12, "fail": 0, "error": 0}, false},
+		{fixture.WorkloadVuln{BearerHeader: true}, map[string]int{"pass": 4, "skip": 12, "fail": 1, "error": 0}, true},
 	} {
 		first, next := fixture.NewWorkload(jwks.URL, tt.vuln), fixture.NewWorkload(jwks.URL, tt.vuln)
 		profile := filepath.Join(dir, "wimse.yaml")

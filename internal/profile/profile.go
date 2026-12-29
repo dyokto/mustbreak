@@ -106,9 +106,10 @@ type RS struct {
 	// OtherResource is the resource a wrong-audience token is requested for.
 	OtherResource string `yaml:"other_resource"`
 	// Request is "mcp" (an MCP initialize, the default) or "get".
-	Request  string    `yaml:"request"`
-	Upstream *Upstream `yaml:"upstream"`
-	Gateway  *Gateway  `yaml:"gateway"`
+	Request   string     `yaml:"request"`
+	Upstream  *Upstream  `yaml:"upstream"`
+	Gateway   *Gateway   `yaml:"gateway"`
+	Protected *Protected `yaml:"protected"`
 	// Scope asked for with client_credentials.
 	Scope string `yaml:"scope"`
 }
@@ -123,6 +124,24 @@ type Tokens struct {
 // Upstream configures MB-04: a tool that makes the server call an API, which
 // the server under test must be configured to find at {public_url}/upstream.
 type Upstream struct {
+	Tool      string         `yaml:"tool"`
+	Arguments map[string]any `yaml:"arguments"`
+}
+
+// Protected configures MB-44: a named item, such as a custom field, that the
+// caller may read but not write.
+type Protected struct {
+	// Name is the item the server refuses to let this caller write.
+	Name string `yaml:"name"`
+	// Allowed is an item of the same kind that the caller may write.
+	Allowed string `yaml:"allowed"`
+	// Write takes {name} and {value} in its arguments, Read takes {name} and
+	// returns that item only.
+	Write ToolCall `yaml:"write"`
+	Read  ToolCall `yaml:"read"`
+}
+
+type ToolCall struct {
 	Tool      string         `yaml:"tool"`
 	Arguments map[string]any `yaml:"arguments"`
 }

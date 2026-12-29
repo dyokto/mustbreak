@@ -1,5 +1,49 @@
-/* mustbreak only. The case tables have five columns: keep the case ID on one
-   line, and break long code instead of pushing the last column off the page. */
+/* mustbreak only. The accent is the mark's orange #FF5B14, darkened on light
+   pages until links pass 4.5:1; the neutrals lose theme.css's blue tint so they
+   sit with the black mark. Red stays for deny. */
+:root {
+  --sl-color-accent-low: #3a1606;
+  --sl-color-accent: #ff7a3d;
+  --sl-color-accent-high: #ffd3bd;
+  --sl-color-white: #f3efe8;
+  --sl-color-gray-1: #dcd7ce;
+  --sl-color-gray-2: #bfb9af;
+  --sl-color-gray-3: #9a958c;
+  --sl-color-gray-4: #756f66;
+  --sl-color-gray-5: #38352f;
+  --sl-color-gray-6: #1c1b1a;
+  --sl-color-black: #121214;
+
+  --dy-accent: #ff5b14;
+  --dy-accent-ink: #ff7a3d;
+  --dy-on-accent: #121214;
+  --dy-rule: #2c2a27;
+  --dy-panel: #191817;
+}
+
+:root[data-theme='light'] {
+  --sl-color-accent-low: #ffe6da;
+  --sl-color-accent: #b03a05;
+  --sl-color-accent-high: #702503;
+  --sl-color-white: #121214;
+  --sl-color-gray-1: #262523;
+  --sl-color-gray-2: #3f3c38;
+  --sl-color-gray-3: #5f5a53;
+  --sl-color-gray-4: #857f76;
+  --sl-color-gray-5: #d3cfc8;
+  --sl-color-gray-6: #f0eeea;
+  --sl-color-gray-7: #f8f7f5;
+  --sl-color-black: #ffffff;
+
+  --dy-accent: #ff5b14;
+  --dy-accent-ink: #b03a05;
+  --dy-on-accent: #121214;
+  --dy-rule: #e4e1db;
+  --dy-panel: #f8f7f5;
+}
+
+/* The case tables have five columns: keep the case ID on one line, and break
+   long code instead of pushing the last column off the page. */
 .sl-markdown-content table :is(td, th) {
   padding-inline: 0.45rem;
 }

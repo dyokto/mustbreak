@@ -6,7 +6,8 @@
 #
 # MB-13 is left out because it needs RFC 9207, which oauth2-proxy does not
 # implement, and MB-17 because it needs a client that shows the user's
-# attributes.
+# attributes. oauth2-proxy only sends a nonce with
+# --insecure-oidc-skip-nonce=false, which MB-47 needs.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -31,6 +32,7 @@ op=http://127.0.0.1:8443
   --redirect-url=http://127.0.0.1:4180/oauth2/callback \
   --cookie-secret=mustbreak-e2e-cookie-secret-32by --cookie-secure=false \
   --email-domain='*' --insecure-oidc-allow-unverified-email \
+  --insecure-oidc-skip-nonce=false \
   --upstream=static://200 --skip-provider-button \
   >"$work/oauth2-proxy.log" 2>&1 &
 pid=$!

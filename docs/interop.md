@@ -70,7 +70,7 @@ The other roles run on loopback, without the two docker networks. Each script co
 | [FastMCP](https://github.com/PrefectHQ/fastmcp) | rs | 4.2.7 (locked in [server.py.lock](../e2e/fastmcp/server.py.lock)); 4.2.11 | Apache-2.0 | [fastmcp.sh](../e2e/fastmcp.sh) | Two servers behind FastMCP's `JWTVerifier` with the server's URL as `audience`: one with a tool (MB-03, MB-18, MB-34 to MB-37), one a FastMCP proxy with default settings in front of mustbreak's listener (MB-04). Tokens come from [e2e/tokenas](../e2e/tokenas), a stand-in AS that puts the RFC 8707 `resource` in `aud` |
 | [opa-authzen-plugin](https://github.com/dyokto/opa-authzen-plugin) | pdp | 0.13.0 | Apache-2.0 | [authzen.sh](../e2e/authzen.sh) | The policy in [e2e/authzen/opa/](../e2e/authzen/opa) |
 | [OpenFGA](https://github.com/openfga/openfga) | pdp | v1.23.0 | Apache-2.0 | [authzen.sh](../e2e/authzen.sh) | `--experimentals=authzen`; a store with one tuple, `user:mb-alice` `read` `document:mb-doc` |
-| [oauth2-proxy](https://github.com/oauth2-proxy/oauth2-proxy) | client | v7.15.6 | MIT | [oauth2-proxy.sh](../e2e/oauth2-proxy.sh) | OIDC provider pointed at mustbreak's hostile OP; mustbreak is the browser and starts each login at `/oauth2/start` |
+| [oauth2-proxy](https://github.com/oauth2-proxy/oauth2-proxy) | client | v7.15.6 | MIT | [oauth2-proxy.sh](../e2e/oauth2-proxy.sh) | OIDC provider pointed at mustbreak's hostile OP; mustbreak is the browser and starts each login at `/oauth2/start`. `--insecure-oidc-skip-nonce=false`, so it sends a `nonce` |
 | [go-sdk](https://github.com/modelcontextprotocol/go-sdk) | client | v1.9.0 | Apache-2.0 and MIT | [gosdk.sh](../e2e/gosdk.sh) | Its MCP client with the authorization code flow, run once per attempt; dynamic registration, or for MB-33 a `PreregisteredClient` with its `Issuer` set |
 
 | Case | Level | Target | Result |
@@ -84,7 +84,7 @@ The other roles run on loopback, without the two docker networks. Each script co
 | MB-12 Attacker's authorization response in the victim's session | MUST | oauth2-proxy v7.15.6 | pass |
 | MB-45 ID Token from another issuer or for another client | MUST | oauth2-proxy v7.15.6 | pass |
 | MB-46 Expired ID Token | MUST | oauth2-proxy v7.15.6 | pass |
-| MB-47 ID Token with the wrong `nonce`, or none | MUST | oauth2-proxy v7.15.6 | skip: sends no `nonce` |
+| MB-47 ID Token with the wrong `nonce`, or none | MUST | oauth2-proxy v7.15.6 | pass; by default it sends no `nonce` and the case is a skip |
 | MB-13 Wrong or missing `iss` | MUST | go-sdk v1.9.0 | pass |
 | MB-18 `alg: none` and HS256 keyed with the AS's public key | MUST | FastMCP 4.2.7 | pass |
 | MB-33 Pre-registered secret and another authorization server | MUST NOT | go-sdk v1.9.0 | pass (3) |

@@ -1,4 +1,4 @@
 MB-12 pass
 MB-45 pass
 MB-46 pass
-MB-47 skip
+MB-47 pass

@@ -8,7 +8,15 @@
 [![Release](https://img.shields.io/github/v/release/dyokto/mustbreak)](https://github.com/dyokto/mustbreak/releases)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-Does your implementation reject requests when the specification requires it? mustbreak reports negative test results for OAuth, MCP authorization, ID-JAG and AuthZEN. Each case cites the requirement behind the expected result.
+mustbreak sends OAuth, MCP, ID-JAG, WIMSE and AuthZEN implementations the requests their specs say they must refuse, and reports which ones get through. Each case cites the requirement behind the expected refusal.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="demo/demo-dark.gif">
+  <img alt="mustbreak list --role rs prints the 16 resource server cases with their spec level. mustbreak as runs MB-09, MB-10 and MB-11 against a deliberately broken local authorization server: all three FAIL, with the requests that got through; against the fixed server all three PASS. mustbreak pdp then fails a local AuthZEN PDP that evaluates incomplete requests and passes one that answers them with 400." src="demo/demo-light.gif" width="800">
+</picture>
+
+> [!IMPORTANT]
+> mustbreak is before 1.0: flags, the profile format and the `--json` output may change between minor releases.
 
 ## Install
 
@@ -22,32 +30,11 @@ go install github.com/dyokto/mustbreak@latest
 
 Prebuilt binaries for macOS and Linux are on the [releases page](https://github.com/dyokto/mustbreak/releases), with SBOMs, cosign signatures and build provenance (`gh attestation verify <file> -R dyokto/mustbreak`). Docs site: <https://dyokto.github.io/mustbreak/>.
 
-mustbreak moved from `kanywst/mustbreak` to `dyokto/mustbreak` on 2026-12-03. Releases up to v0.1.1 use the module path `github.com/kanywst/mustbreak` and verify with `-R kanywst/mustbreak`.
-
-## Read a report
-
-For example, a report with two passes, one skip and one error confirms two cases. The other two still need review.
-
-| Result | What it tells you | Next step |
-| --- | --- | --- |
-| `pass` | The observed response met this case's expectation. | Record the case and implementation version. |
-| `fail` | The result differed from the expectation. | Compare the recorded result with the cited requirement. |
-| `skip` | The case did not apply or a prerequisite was missing. | Document whether the case applies to this release. |
-| `error` | The case could not establish a result. | Keep it separate from passes and failures. |
-
-Keep all four counts in CI summaries. The JSON report uses `mustbreak.results/v1`. See [scope and limits](#what-it-does-not-check) and [release notes](https://github.com/dyokto/mustbreak/releases) before comparing versions. Only the [latest release](SECURITY.md#supported-versions) receives fixes.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="demo/demo-dark.gif">
-  <img alt="mustbreak list --role rs prints the 16 resource server cases with their spec level. mustbreak as runs MB-09, MB-10 and MB-11 against a deliberately broken local authorization server: all three FAIL, with the requests that got through; against the fixed server all three PASS. mustbreak pdp then fails a local AuthZEN PDP that evaluates incomplete requests and passes one that answers them with 400." src="demo/demo-light.gif" width="800">
-</picture>
-
-> [!IMPORTANT]
-> mustbreak is before 1.0: flags, the profile format and the `--json` output may change between minor releases.
+Releases up to v0.1.1 were made as `kanywst/mustbreak`: use that in the module path and with `-R`.
 
 ## Try it
 
-On loopback, against the AuthZEN PDP from the test fixtures, started so that it evaluates requests it must refuse:
+This runs on loopback against the AuthZEN PDP from the test fixtures, started so that it answers requests it must refuse:
 
 ```bash
 git clone --depth 1 https://github.com/dyokto/mustbreak && cd mustbreak
@@ -58,8 +45,6 @@ mustbreak pdp --url http://127.0.0.1:8181
 MB-20 fails and lists each incomplete request that got a decision instead of 400. The [quick start](docs/quickstart.md) continues with the same PDP refusing, then an MCP client.
 
 ## What gets sent
-
-Conformance suites check that an implementation does what the spec describes. mustbreak only checks what happens when someone sends what the spec forbids.
 
 | Target | Cases | What gets sent |
 | --- | --- | --- |
@@ -83,45 +68,28 @@ Conformance suites check that an implementation does what the spec describes. mu
 
 What each case needs from the setup, and what it reports without it: [limits of the cases](docs/cases.md#limits-of-the-cases-as-written).
 
-## Results against real implementations
+## Results
 
-CI runs the cases against 10 open-source implementations, 13 builds in all, on every push. Each run compares every status with a file in [e2e/expect/](e2e/expect), and the grid below is drawn from those files ([e2e/matrix](e2e/matrix)), so it shows what CI last confirmed.
+CI runs the cases against 10 open-source implementations, 13 builds in all, on every push, and compares every status with [e2e/expect/](e2e/expect). The grid is drawn from those files.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/results-dark.svg">
   <img alt="Grid of e2e results, one row per case and one column per implementation. Authorization servers: Keycloak 26.8.2 and nightly, rauthy 0.38.2, ferriskey 0.12.0, ZITADEL v4.21.0, dex v2.46.1 and master. MCP server: FastMCP 4.2.7 and 4.2.11. Clients: go-sdk v1.9.0 and oauth2-proxy v7.15.6. AuthZEN PDPs: opa-authzen-plugin 0.13.0 and OpenFGA v1.23.0. The full list of statuses is in docs/interop.md." src="docs/img/results-light.svg" width="100%">
 </picture>
 
-How each target is set up, every status, and the notes behind each fail: [docs/interop.md](docs/interop.md).
+[docs/interop.md](docs/interop.md) has the setup of each target, every status and the reason for each fail.
 
-## Bugs found
-
-Reported from mustbreak runs:
+Bugs found with mustbreak:
 
 | Status | Project | Case | What happened |
 | --- | --- | --- | --- |
-| **fixed** in 4.2.8 | FastMCP 4.2.7 | MB-04 | A proxy with auth forwards the client's `Authorization` header to its backend ([fastmcp#7088](https://github.com/PrefectHQ/fastmcp/issues/7088), fix [#7156](https://github.com/PrefectHQ/fastmcp/pull/7156)) |
-| **fixed** in 0.38.1 | rauthy 0.38.0 | MB-10 | A wrong `code_verifier` gets 401 `Unauthorized` instead of `invalid_grant` ([rauthy#2055](https://github.com/sebadob/rauthy/issues/2055), fix [#2056](https://github.com/sebadob/rauthy/pull/2056)) |
+| fixed in 4.2.8 | FastMCP 4.2.7 | MB-04 | A proxy with auth forwards the client's `Authorization` header to its backend ([fastmcp#7088](https://github.com/PrefectHQ/fastmcp/issues/7088), fix [#7156](https://github.com/PrefectHQ/fastmcp/pull/7156)) |
+| fixed in 0.38.1 | rauthy 0.38.0 | MB-10 | A wrong `code_verifier` gets 401 `Unauthorized` instead of `invalid_grant` ([rauthy#2055](https://github.com/sebadob/rauthy/issues/2055), fix [#2056](https://github.com/sebadob/rauthy/pull/2056)) |
 | open | ZITADEL v4.21.0 | MB-10 | Exchanges a code issued without `code_challenge` when a `code_verifier` is sent, a PKCE downgrade ([zitadel#13247](https://github.com/zitadel/zitadel/issues/13247)) |
 | open | Keycloak 26.8.2, nightly | MB-22, MB-23 | Shows its login page for Client ID Metadata Documents it must refuse ([keycloak#55829](https://github.com/keycloak/keycloak/issues/55829), [#55830](https://github.com/keycloak/keycloak/issues/55830)) |
 | open | Keycloak 26.8.2 | MB-19 | Registers a plain-http `redirect_uri` on a remote host; the client policy that refuses it answers 403 `insufficient_scope` ([keycloak#55831](https://github.com/keycloak/keycloak/issues/55831)) |
 
-The other fails in the grid were known before:
-
-| Case | Target | What happened |
-| --- | --- | --- |
-| MB-05 | Keycloak 26.8.2 | Fetched a Client ID Metadata Document from a private address. Fixed for 27.0.0 ([keycloak#53812](https://github.com/keycloak/keycloak/issues/53812)); nightly passes |
-| MB-09 | Keycloak, ZITADEL, dex | PKCE is not required for public clients by default. Keycloak and dex pass once configured; ZITADEL has no setting ([zitadel#13049](https://github.com/zitadel/zitadel/issues/13049)) |
-| MB-34 | FastMCP 4.2.7 | Served a request with a foreign `Origin`. Fixed in [fastmcp#7193](https://github.com/PrefectHQ/fastmcp/pull/7193), released in 4.2.9 |
-| MB-41 | Keycloak 26.8.2, nightly | A public client's refresh token can be used again by default. Passes with "Revoke Refresh Token" on |
-| MB-22, MB-23 | rauthy, ferriskey | Requirements added in CIMD draft -03 (November 2026), newer than these releases |
-| MB-17 | dex v2.46.1 | Used UserInfo claims whose `sub` differs from the ID Token's (dex as an OIDC client). Fixed in [dexidp/dex#4828](https://github.com/dexidp/dex/pull/4828) |
-
-Found something with mustbreak? A PR that adds it here is welcome.
-
 ## Use
-
-Pick the subcommand by what you are testing:
 
 | You are testing | Command | mustbreak |
 | --- | --- | --- |
@@ -133,24 +101,18 @@ Pick the subcommand by what you are testing:
 | A web app that logs in with OAuth / OIDC | `mustbreak client --login-url 'https://app.example/login'` | is the hostile OP and the browser |
 | An AuthZEN PDP | `mustbreak pdp --url https://pdp.example` | sends incomplete requests |
 
-`mustbreak list` prints every case with its role and level. Common flags:
+`mustbreak list` prints every case with its role and level, and `--help` lists the flags. A profile (`--profile`) tells mustbreak how to drive the target: test clients, how to get a code or token, the listener the target fetches from. [docs/profile.md](docs/profile.md) has every key, and [e2e/dex-as.yaml](e2e/dex-as.yaml) is a working one for dex.
 
-```bash
---case MB-05,MB-07     # run only these
---profile dex.yaml     # target-specific setup: test clients, how to get a code or token
---report report.md     # also write a Markdown report: what was sent, what came back, the spec section
---json                 # machine-readable result (schema mustbreak.results/v1)
---fail-on must         # exit 2 if a MUST-level case fails or cannot run, or if none ran (must | should | any)
--v                     # print the evidence for every case
---cacert ca.pem        # trust this CA for the target instead of the system roots
---cert c.pem --key k.pem  # present a client certificate (mutual TLS)
-```
+### Read the result
 
-Each case reports `pass`, `fail`, `skip` (the target does not support the feature, or the profile does not give what the case needs) or `error` (the case could not run). A case decides from what the target sends back, or from what mustbreak's own listeners receive. Where a pass could come from a broken setup, the case first runs an honest attempt (the right `code_verifier`, a valid token, honest metadata) and reports `error` if that does not work.
+| Result | Meaning |
+| --- | --- |
+| `pass` | The target refused, as the spec requires. |
+| `fail` | The target accepted what the spec forbids. |
+| `skip` | The target does not support the feature, or the profile does not give what the case needs. |
+| `error` | The case could not tell. Where a pass could come from a broken setup, the case first makes a valid request, and reports `error` if that does not work. |
 
-### Profile
-
-A profile tells mustbreak how to drive the target: test clients, how to get a code or token, the listener the target fetches from. [docs/profile.md](docs/profile.md) has every key; [e2e/dex-as.yaml](e2e/dex-as.yaml) is a working one for dex.
+A `skip` or `error` is not a pass, so keep all four counts in CI summaries. `--fail-on must` exits 2 if a MUST-level case fails or cannot run, or if none ran. `--json` prints `mustbreak.results/v1`, and `--report report.md` writes what was sent and what came back for each fail and error. Only the [latest release](SECURITY.md#supported-versions) receives fixes.
 
 ### GitHub Action
 
@@ -172,23 +134,7 @@ The Markdown report goes to the job summary; `summary: "false"` turns that off.
 - [Client](docs/cases.md#client-mustbreak-client) (`mustbreak client`), 11 cases: MB-01, MB-02, MB-12, MB-13, MB-17, MB-33, MB-42, MB-43, MB-45 to MB-47
 - [AuthZEN PDP](docs/cases.md#authzen-pdp-mustbreak-pdp) (`mustbreak pdp`), 1 case: MB-20
 
-The WIMSE and COAZ-MCP cases follow drafts:
-
-| Case | Draft section |
-| --- | --- |
-| MB-24 WIT without proof of possession | draft-ietf-wimse-workload-creds-03 §5.1; draft-ietf-wimse-wpt-02 §2 |
-| MB-25 WPT for another hop or target URI | draft-ietf-wimse-wpt-02 §2, §3.1.7; draft-ietf-wimse-workload-creds-03 §5.2 |
-| MB-26 WPT replayed at the next hop | draft-ietf-wimse-wpt-02 §2, §3.1.7; draft-ietf-wimse-workload-creds-03 §5.2 |
-| MB-27 WIT expired, wrong issuer, wrong trust domain | draft-ietf-wimse-workload-creds-03 §3, §5.1.3, §9.3.1; draft-ietf-wimse-identifier-04 §7.3 |
-| MB-28 WIT that names a user | draft-ietf-wimse-workload-creds-03 §5.1.3; draft-ietf-wimse-identifier-04 §4.1, §7.1 |
-| MB-29 Decision request without the server (undecided) | COAZ-MCP "Default Mappings" |
-| MB-30 Server claims to be another (undecided) | COAZ-MCP "Untrusted Declared-Mapping Attributes"; COAZ Framework "Trust-Anchored Fields" |
-| MB-31 `aud` names only the gateway (undecided) | COAZ-MCP "Default Mappings", "Token Integrity" |
-| MB-32 Server supplies its own identity (undecided) | COAZ-MCP "Declared Mappings", "PEP Behavior"; COAZ Framework "Trust-Anchored Fields" |
-
-The undecided ones wait on [openid/authzen#830](https://github.com/openid/authzen/issues/830). They run, but report what would be a `pass` or `fail` as `skip`, and never trip `--fail-on`.
-
-Cases taken from fixes that already landed: MB-03 ([modelcontextprotocol/go-sdk#1388](https://github.com/modelcontextprotocol/go-sdk/pull/1388)), MB-12 ([GHSA-7g9f-57qp-jhgx](https://github.com/zalando/skipper/security/advisories/GHSA-7g9f-57qp-jhgx), zalando/skipper), MB-15 ([cloudflare/workers-oauth-provider#303](https://github.com/cloudflare/workers-oauth-provider/pull/303)), MB-17 ([dexidp/dex#4828](https://github.com/dexidp/dex/pull/4828)), MB-33 ([GHSA-vqqp-x5qm-5qp4](https://github.com/PrefectHQ/fastmcp/security/advisories/GHSA-vqqp-x5qm-5qp4), FastMCP), MB-34 ([PrefectHQ/fastmcp#7193](https://github.com/PrefectHQ/fastmcp/pull/7193)).
+The WIMSE and COAZ-MCP cases follow drafts. MB-29 to MB-32 wait on [openid/authzen#830](https://github.com/openid/authzen/issues/830): they run, but report what would be a `pass` or `fail` as `skip`, and never trip `--fail-on`.
 
 ## Contributing
 

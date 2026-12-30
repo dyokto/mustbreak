@@ -175,7 +175,7 @@ A `skip` is not a pass: the client lacks the feature the case attacks, or the se
 
 ## Your own MCP server
 
-Two cases need nothing but the URL of a server that takes requests without a token: a request from another web origin (MB-34), and headers that contradict the body (MB-35).
+Three cases need nothing but the URL of a server that takes requests without a token: a request from another web origin (MB-34), headers that contradict the body (MB-35), and, for a server on loopback, a request through another network interface (MB-48).
 
 ```sh
 mustbreak rs --resource http://127.0.0.1:8000/mcp --report report.md

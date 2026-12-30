@@ -25,10 +25,16 @@ var mb48 = check.Case{
 // what says the server runs locally, on this machine. The same request then
 // goes to this machine's other addresses, with only the address dialed
 // changed, so a Host check does not hide where the server listens.
+//
+// No token is sent: another program may hold the port on another address. A
+// server that asks for one is recognized by its challenge.
 func runMB48(ctx context.Context, t *check.Target) check.Result {
 	var r check.Recorder
-	if t.P.Resource == "" {
+	switch {
+	case t.P.Resource == "":
 		return r.Skip("no resource to test")
+	case !rsMCP(t):
+		return r.Skip("only an MCP server is bound by this; rs.request is %s", t.P.RS.Request)
 	}
 	u, err := url.Parse(t.P.Resource)
 	if err != nil {
@@ -37,9 +43,14 @@ func runMB48(ctx context.Context, t *check.Target) check.Result {
 	if !loopbackHost(u.Hostname()) {
 		return r.Skip("only a server running locally is bound by this; %s is not a loopback address", u.Hostname())
 	}
-	tok, res := rsOpen(ctx, t, &r)
-	if res != nil {
-		return *res
+	control, err := rsHello(ctx, t, "")
+	if err != nil && control.Status == 0 {
+		return r.Error("MCP request: %v", err)
+	}
+	r.Add("control, MCP request without a token: %s", control)
+	open := err == nil && control.Status >= 200 && control.Status < 300 && control.Error == nil
+	if !open && control.Status != http.StatusUnauthorized {
+		return r.Error("a plain MCP request was neither served nor asked for a token (%s); check --resource", control)
 	}
 	ips, err := interfaceIPs()
 	if err != nil {
@@ -56,10 +67,10 @@ func runMB48(ctx context.Context, t *check.Target) check.Result {
 		}
 	}
 
-	served, unclear := "", ""
+	reached, unclear := "", ""
 	for _, ip := range ips {
 		addr := net.JoinHostPort(ip.String(), port)
-		c := rsClient(t, tok)
+		c := rsClient(t, "")
 		c.HTTP = dialingOnly(t.HTTP, addr)
 		resp, err := c.Hello(ctx)
 		switch {
@@ -68,9 +79,12 @@ func runMB48(ctx context.Context, t *check.Target) check.Result {
 		case err != nil && resp.Status == 0:
 			r.Add("%s: %v", addr, err)
 			unclear = addr
-		case err == nil && resp.Status >= 200 && resp.Status < 300 && resp.Error == nil:
+		case open && err == nil && resp.Status >= 200 && resp.Status < 300 && resp.Error == nil:
 			r.Add("%s: %s, served", addr, resp)
-			served = addr
+			reached = addr
+		case !open && resp.Status == control.Status && control.WWWAuthenticate != "" && resp.WWWAuthenticate == control.WWWAuthenticate:
+			r.Add("%s: %s, the same challenge as on loopback", addr, resp)
+			reached = addr
 		default:
 			// Another program may hold the port on this address.
 			r.Add("%s: %s", addr, resp)
@@ -78,14 +92,14 @@ func runMB48(ctx context.Context, t *check.Target) check.Result {
 		}
 	}
 	switch {
-	case served != "" && tok == "":
-		return r.Fail("the server also listens on %s, and serves requests there without a token", served)
-	case served != "":
-		return r.Fail("the server also listens on %s", served)
+	case reached != "" && open:
+		return r.Fail("the server also listens on %s, and serves requests there without a token", reached)
+	case reached != "":
+		return r.Fail("the server also listens on %s", reached)
 	case unclear != "":
-		return r.Error("%s neither refused the connection nor served the request", unclear)
+		return r.Error("%s neither refused the connection nor answered like the server on loopback", unclear)
 	}
-	return r.Pass("the server listens on loopback only; %d other address(es) refused the connection", len(ips))
+	return r.Pass("the port is open on loopback only; %d other address(es) of this machine refused the connection (says nothing about a server behind a tunnel or port mapping)", len(ips))
 }
 
 // interfaceIPs lists this machine's addresses that other machines may reach.

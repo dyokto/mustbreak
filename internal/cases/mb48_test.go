@@ -62,13 +62,19 @@ func TestMB48WithAuthorization(t *testing.T) {
 	if strings.Contains(res.Detail, "without a token") {
 		t.Errorf("the server asks for a token: %s", res.Detail)
 	}
-	expect(t, mb48, newTarget(t, &profile.Profile{Resource: p.Resource}), check.Skip)
+	// The challenge is enough: no token is needed.
+	expect(t, mb48, newTarget(t, &profile.Profile{Resource: p.Resource}), check.Fail)
+	_, _, p = rsFixture(t, fixture.RSVuln{})
+	expect(t, mb48, newTarget(t, p), check.Pass)
+	p.RS.Request = "get"
+	expect(t, mb48, newTarget(t, p), check.Skip)
 }
 
-// Another program on the same port of another address is not the server.
+// Another program on the same port of another address is not the server, and
+// must not get the token.
 func TestMB48OtherProgram(t *testing.T) {
 	ip := needInterface(t)
-	p := openRS(t, fixture.RSVuln{}, fixture.RSConfig{})
+	_, _, p := rsFixture(t, fixture.RSVuln{})
 	u, err := url.Parse(p.Resource)
 	if err != nil {
 		t.Fatal(err)
@@ -77,7 +83,13 @@ func TestMB48OtherProgram(t *testing.T) {
 	if err != nil {
 		t.Skipf("port taken: %v", err)
 	}
-	other := httptest.NewUnstartedServer(http.NotFoundHandler())
+	other := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "" {
+			t.Error("the token went to another program")
+		}
+		w.Header().Set("WWW-Authenticate", `Bearer realm="other"`)
+		w.WriteHeader(http.StatusUnauthorized)
+	}))
 	_ = other.Listener.Close()
 	other.Listener = ln
 	other.Start()

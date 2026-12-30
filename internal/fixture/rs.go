@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -129,6 +130,7 @@ type RSVuln struct {
 	ToolError      bool   // the tool fails, though the upstream was called
 	AnyOrigin      bool   // MB-34: no Origin check at all
 	OriginIsHost   bool   // MB-34: compares Origin with Host, and never checks Host
+	AllInterfaces  bool   // MB-48: listens on every interface, not only loopback
 	IgnoreHeaders  bool   // MB-35: runs the body whatever the headers say
 	// MB-35, one refusal each.
 	IgnoreVersionHeader bool // MCP-Protocol-Version is not compared with the body
@@ -198,7 +200,20 @@ func NewRS(as *TokenAS, v RSVuln) *RS {
 	s := &RS{AS: as, Vuln: v, fields: map[string]string{ProtectedField: "original"}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/mcp", s.mcp)
-	s.Server = httptest.NewServer(mux)
+	s.Server = httptest.NewUnstartedServer(mux)
+	if v.AllInterfaces {
+		ln, err := net.Listen("tcp", ":0")
+		if err != nil {
+			panic("fixture: " + err.Error())
+		}
+		_ = s.Server.Listener.Close()
+		s.Server.Listener = ln
+	}
+	s.Server.Start()
+	if v.AllInterfaces {
+		_, port, _ := net.SplitHostPort(s.Server.Listener.Addr().String())
+		s.Server.URL = "http://127.0.0.1:" + port
+	}
 	return s
 }
 

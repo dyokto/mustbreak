@@ -5,3 +5,4 @@ MB-34 pass
 MB-35 fail
 MB-36 pass
 MB-37 pass
+MB-48 pass

@@ -127,10 +127,10 @@ The Markdown report goes to the job summary; `summary: "false"` turns that off.
 
 ## Cases
 
-47 cases. Level is the strongest keyword the cited spec text uses. [docs/cases.md](docs/cases.md) has, for every case, the RFC or spec section it enforces, the refusal it expects, and the spec versions the sections were checked against.
+48 cases. Level is the strongest keyword the cited spec text uses. [docs/cases.md](docs/cases.md) has, for every case, the RFC or spec section it enforces, the refusal it expects, and the spec versions the sections were checked against.
 
 - [Authorization server](docs/cases.md#authorization-server-mustbreak-as) (`mustbreak as`), 18 cases: MB-05 to MB-11, MB-14 to MB-16, MB-19, MB-21 to MB-23, MB-38 to MB-41
-- [Resource server / MCP server](docs/cases.md#resource-server--mcp-server-mustbreak-rs) (`mustbreak rs`), 17 cases: MB-03, MB-04, MB-18, MB-24 to MB-32, MB-34 to MB-37, MB-44
+- [Resource server / MCP server](docs/cases.md#resource-server--mcp-server-mustbreak-rs) (`mustbreak rs`), 18 cases: MB-03, MB-04, MB-18, MB-24 to MB-32, MB-34 to MB-37, MB-44, MB-48
 - [Client](docs/cases.md#client-mustbreak-client) (`mustbreak client`), 11 cases: MB-01, MB-02, MB-12, MB-13, MB-17, MB-33, MB-42, MB-43, MB-45 to MB-47
 - [AuthZEN PDP](docs/cases.md#authzen-pdp-mustbreak-pdp) (`mustbreak pdp`), 1 case: MB-20
 

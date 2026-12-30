@@ -78,6 +78,7 @@ var rows = []row{
 	{"MB-35", "Headers and body disagree", "rs"},
 	{"MB-36", "Altered or garbage token", "rs"},
 	{"MB-37", "Token in the query", "rs"},
+	{"MB-48", "Listens beyond loopback", "rs"},
 	{"MB-01", "PRM for another resource", "client"},
 	{"MB-02", "resource_metadata elsewhere", "client"},
 	{"MB-12", "Login CSRF (swapped code)", "client"},

@@ -67,7 +67,7 @@ The other roles run on loopback, without the two docker networks. Each script co
 
 | Target | Role | Version | License | Script | Setup |
 | --- | --- | --- | --- | --- | --- |
-| [FastMCP](https://github.com/PrefectHQ/fastmcp) | rs | 4.2.7 (locked in [server.py.lock](../e2e/fastmcp/server.py.lock)); 4.2.11 | Apache-2.0 | [fastmcp.sh](../e2e/fastmcp.sh) | Two servers behind FastMCP's `JWTVerifier` with the server's URL as `audience`: one with a tool (MB-03, MB-18, MB-34 to MB-37), one a FastMCP proxy with default settings in front of mustbreak's listener (MB-04). Tokens come from [e2e/tokenas](../e2e/tokenas), a stand-in AS that puts the RFC 8707 `resource` in `aud` |
+| [FastMCP](https://github.com/PrefectHQ/fastmcp) | rs | 4.2.7 (locked in [server.py.lock](../e2e/fastmcp/server.py.lock)); 4.2.11 | Apache-2.0 | [fastmcp.sh](../e2e/fastmcp.sh) | Two servers behind FastMCP's `JWTVerifier` with the server's URL as `audience`: one with a tool (MB-03, MB-18, MB-34 to MB-37, MB-48), one a FastMCP proxy with default settings in front of mustbreak's listener (MB-04). Tokens come from [e2e/tokenas](../e2e/tokenas), a stand-in AS that puts the RFC 8707 `resource` in `aud` |
 | [opa-authzen-plugin](https://github.com/dyokto/opa-authzen-plugin) | pdp | 0.13.0 | Apache-2.0 | [authzen.sh](../e2e/authzen.sh) | The policy in [e2e/authzen/opa/](../e2e/authzen/opa) |
 | [OpenFGA](https://github.com/openfga/openfga) | pdp | v1.23.0 | Apache-2.0 | [authzen.sh](../e2e/authzen.sh) | `--experimentals=authzen`; a store with one tuple, `user:mb-alice` `read` `document:mb-doc` |
 | [oauth2-proxy](https://github.com/oauth2-proxy/oauth2-proxy) | client | v7.15.6 | MIT | [oauth2-proxy.sh](../e2e/oauth2-proxy.sh) | OIDC provider pointed at mustbreak's hostile OP; mustbreak is the browser and starts each login at `/oauth2/start`. `--insecure-oidc-skip-nonce=false`, so it sends a `nonce` |
@@ -93,6 +93,7 @@ The other roles run on loopback, without the two docker networks. Each script co
 | MB-35 Headers and body disagree | MUST | FastMCP 4.2.7, 4.2.11 | fail (5) |
 | MB-36 Garbage, altered or re-signed token | MUST | FastMCP 4.2.7, 4.2.11 | pass |
 | MB-37 Token in the URI query | MUST | FastMCP 4.2.7, 4.2.11 | pass |
+| MB-48 Reached through a network interface | SHOULD | FastMCP 4.2.7, 4.2.11 | pass |
 | MB-42 AS metadata without PKCE support | MUST | go-sdk v1.9.0 | pass |
 | MB-43 AS metadata of another issuer | MUST NOT | go-sdk v1.9.0 | pass |
 | MB-20 Missing required attribute; broken batch item | MUST | opa-authzen-plugin 0.13.0 | pass |

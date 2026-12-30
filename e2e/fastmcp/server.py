@@ -40,4 +40,5 @@ else:
 
     mcp = create_proxy(a.upstream, name="mustbreak-e2e-proxy", auth=auth)
 
-mcp.run(transport="http", host="127.0.0.1", port=a.port, path="/mcp")
+# No host: MB-48 tests where FastMCP listens by default.
+mcp.run(transport="http", port=a.port, path="/mcp")

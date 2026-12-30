@@ -9,7 +9,8 @@
 # Two FastMCP servers sit behind its own JWTVerifier, with e2e/tokenas as the
 # issuer (it puts the RFC 8707 resource in aud):
 #   verifier  MB-03, MB-18, MB-36 and MB-37: what JWTVerifier accepts;
-#             MB-34 and MB-35: what the HTTP transport accepts
+#             MB-34 and MB-35: what the HTTP transport accepts;
+#             MB-48: where it listens (server.py leaves the host to FastMCP)
 #   proxy     MB-04: what a FastMCP proxy, with its defaults, sends to the
 #             upstream MCP server it fronts (mustbreak's listener)
 set -euo pipefail
@@ -66,7 +67,7 @@ EOF
 profile 8191 >"$work/verifier.yaml"
 profile 8193 >"$work/proxy.yaml"
 
-"$bin" rs --profile "$work/verifier.yaml" --case MB-03,MB-18,MB-34,MB-35,MB-36,MB-37 --json >"$work/verifier.json"
+"$bin" rs --profile "$work/verifier.yaml" --case MB-03,MB-18,MB-34,MB-35,MB-36,MB-37,MB-48 --json >"$work/verifier.json"
 "$bin" rs --profile "$work/proxy.yaml" --case MB-04 --json >"$work/proxy.json"
 
 jq -rs '[.[].results[]] | sort_by(.id)[] | "\(.id) \(.status)"' "$work/verifier.json" "$work/proxy.json" >"$work/got.txt"

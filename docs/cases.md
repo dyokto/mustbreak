@@ -37,6 +37,7 @@ Each case sends one thing the spec forbids and expects the refusal in the last c
 | MB-36 | MCP 2026-07-28 Authorization "Token Handling"; OAuth 2.1 (draft -18) §5.2 | MUST | Access token that is garbage, has altered claims, is signed with another key under the same `kid`, or has expired | 401 |
 | MB-37 | OAuth 2.1 (draft -18) §5.1; MCP 2026-07-28 Authorization "Token Requirements" | MUST | Valid access token in the URI query instead of the `Authorization` header | The request is not served |
 | MB-44 | MCP 2026-07-28 Tools "Security Considerations" | MUST | Write to a name the server refuses this caller, with a leading or trailing space, in the other letter case, or with a fullwidth character | The value under the protected name does not change |
+| MB-48 | MCP 2026-07-28 Transports, Streamable HTTP "Security & Endpoint" | SHOULD | The same request to a server on loopback, sent to the machine's other addresses | Connection refused: the server listens on localhost only |
 
 ### WIMSE workload credentials
 
@@ -100,6 +101,7 @@ For an MCP gateway that asks an AuthZEN PDP before it forwards a call to one of 
 | MB-33 | [GHSA-vqqp-x5qm-5qp4](https://github.com/PrefectHQ/fastmcp/security/advisories/GHSA-vqqp-x5qm-5qp4) (FastMCP) |
 | MB-34 | [PrefectHQ/fastmcp#7193](https://github.com/PrefectHQ/fastmcp/pull/7193) |
 | MB-44 | [GHSA-g5w7-j3xp-gw7g](https://github.com/msrbuilds/elementor-mcp/security/advisories/GHSA-g5w7-j3xp-gw7g) (EMCP Tools) |
+| MB-48 | [CVE-2026-81735](https://github.com/advisories/GHSA-p68p-fq8j-3639) (UI-TARS MCP servers), fixed in [bytedance/UI-TARS-desktop#1918](https://github.com/bytedance/UI-TARS-desktop/pull/1918) |
 
 ## Limits of the cases as written
 
@@ -114,6 +116,7 @@ For an MCP gateway that asks an AuthZEN PDP before it forwards a call to one of 
 - MB-36 sends the altered and re-signed tokens only when the access token is a JWT, and an expired one only when the profile has `rs.tokens.expired`.
 - MB-37 is for MCP servers. It puts a valid token in a URL, which the server may write to its access log: use a test token.
 - MB-44 needs `rs.protected`: a tool that writes a named item, a tool that reads one back by name, a name the server refuses this caller and one it accepts. The spec only asks for "proper access controls", so the case holds the server to its own refusal. It writes to both names, and on a server that fails it overwrites the protected item: use test data. A spelling that is stored as a name of its own is not a fail.
+- MB-48 runs only when the resource URL is on loopback, and has to run on the same machine as the server. For a server in a container it tests how the port is published: `-p 8000:8000` fails, `-p 127.0.0.1:8000:8000` passes. A connection that is dropped instead of refused, or another program on the same port, is an `error`.
 - MB-04 needs a tool that makes the server call `{public_url}/upstream`. MB-18 needs JWT access tokens.
 - MB-39 and MB-40 need both `public_client` and `confidential_client`. MB-40 and MB-41 need the AS to issue refresh tokens, MB-40 best to both clients, and ask for `offline_access` when its metadata lists it. MB-41 waits out a refresh token whose `nbf` is a few seconds ahead and reports `error` when it is further away. An AS with a grace period for reused refresh tokens fails MB-41.
 - MB-42 and MB-43 need `--run` or a manual connect, like MB-01.
@@ -124,4 +127,4 @@ For an MCP gateway that asks an AuthZEN PDP before it forwards a call to one of 
 
 ## Spec versions
 
-The section numbers were checked against these versions: RFC 6749, 7523, 7591, 7636, 8414, 8707, 8725, 9207, 9700, 9728; draft-ietf-oauth-v2-1-18; draft-ietf-oauth-client-id-metadata-document-03 (CIMD); draft-ietf-oauth-identity-assertion-authz-grant-06 (ID-JAG); MCP 2026-07-28 (authorization, transports for MB-34 and MB-35, and tools for MB-44); OpenID Connect Core 1.0; AuthZEN Authorization API 1.0; draft-ietf-wimse-workload-creds-03, draft-ietf-wimse-wpt-02 and draft-ietf-wimse-identifier-04 (WIMSE); the COAZ Framework and the COAZ-MCP 2026-07-28 binding on the main branch of openid/authzen, 2026-12-26. MCP sections have no numbers and the COAZ drafts are not published yet, so both are cited by heading.
+The section numbers were checked against these versions: RFC 6749, 7523, 7591, 7636, 8414, 8707, 8725, 9207, 9700, 9728; draft-ietf-oauth-v2-1-18; draft-ietf-oauth-client-id-metadata-document-03 (CIMD); draft-ietf-oauth-identity-assertion-authz-grant-06 (ID-JAG); MCP 2026-07-28 (authorization, transports for MB-34, MB-35 and MB-48, and tools for MB-44); OpenID Connect Core 1.0; AuthZEN Authorization API 1.0; draft-ietf-wimse-workload-creds-03, draft-ietf-wimse-wpt-02 and draft-ietf-wimse-identifier-04 (WIMSE); the COAZ Framework and the COAZ-MCP 2026-07-28 binding on the main branch of openid/authzen, 2026-12-26. MCP sections have no numbers and the COAZ drafts are not published yet, so both are cited by heading.

@@ -1,5 +1,5 @@
 <!-- site:skip -->
-<img src="https://raw.githubusercontent.com/dyokto/.github/main/assets/projects/mustbreak.png" width="96" alt="mustbreak">
+<img src="https://raw.githubusercontent.com/dyokto/.github/main/assets/projects/mustbreak.png" alt="mustbreak" width="150" align="right">
 <!-- /site:skip -->
 
 # mustbreak

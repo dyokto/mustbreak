@@ -167,8 +167,10 @@ SKIP   MB-46  MUST      Expired ID Token
               an ID Token that is not a JWT changed nothing: the client does not read the ID Token, or a refused login looks like a good one from outside
 SKIP   MB-47  MUST      ID Token with the wrong nonce, or none
               an ID Token that is not a JWT changed nothing: the client does not read the ID Token, or a refused login looks like a good one from outside
+SKIP   MB-49  MUST      Stored refresh token, and metadata that names another authorization server
+              the client logged in again instead of using its refresh token; it has to keep its tokens from one connection to the next
 
-11 cases: 5 pass, 0 fail, 6 skip, 0 error
+12 cases: 5 pass, 0 fail, 7 skip, 0 error
 ```
 
 A `skip` is not a pass: the client lacks the feature the case attacks, or the setup cannot exercise it. Stop the two PDPs with `kill %1 %2` when you are done.

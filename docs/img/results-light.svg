@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1228" height="1260" viewBox="0 0 1228 1260" font-family="ui-monospace, 'JetBrains Mono', 'SFMono-Regular', Menlo, Consolas, monospace" role="img" aria-labelledby="t d">
+<svg xmlns="http://www.w3.org/2000/svg" width="1228" height="1286" viewBox="0 0 1228 1286" font-family="ui-monospace, 'JetBrains Mono', 'SFMono-Regular', Menlo, Consolas, monospace" role="img" aria-labelledby="t d">
 <title id="t">mustbreak e2e results</title>
-<desc id="d">Keycloak 26.8.2: pass MB-06, MB-07, MB-08, MB-10, MB-11, MB-14, MB-15, MB-16, MB-21, MB-22, MB-38, MB-39, MB-40; fail MB-05, MB-09, MB-19, MB-41. Keycloak nightly: pass MB-05, MB-06, MB-07, MB-08, MB-10, MB-11, MB-14, MB-15, MB-16, MB-21, MB-38, MB-39, MB-40; fail MB-09, MB-19, MB-41. rauthy 0.38.2: pass MB-05, MB-06, MB-07, MB-08, MB-09, MB-10, MB-11, MB-19, MB-21, MB-23, MB-38, MB-39, MB-40, MB-41; fail MB-22. ferriskey 0.12.0: pass MB-05, MB-06, MB-07, MB-08, MB-09, MB-10, MB-11, MB-19, MB-21, MB-38, MB-39, MB-40, MB-41; fail MB-22, MB-23. ZITADEL v4.21.0: pass MB-11, MB-38, MB-39, MB-40, MB-41; fail MB-09, MB-10. dex v2.46.1: pass MB-10, MB-11, MB-38, MB-39, MB-40, MB-41, MB-45, MB-46; fail MB-09, MB-17. dex master: pass MB-10, MB-11, MB-38, MB-39, MB-40, MB-41, MB-17, MB-45, MB-46; fail MB-09. FastMCP 4.2.7: pass MB-03, MB-18, MB-36, MB-37, MB-48; fail MB-04, MB-34, MB-35. FastMCP 4.2.11: pass MB-03, MB-04, MB-18, MB-34, MB-36, MB-37, MB-48; fail MB-35. go-sdk v1.9.0: pass MB-01, MB-02, MB-13, MB-33, MB-42, MB-43. oauth2-proxy v7.15.6: pass MB-12, MB-45, MB-46, MB-47. opa-authzen plugin 0.13.0: pass MB-20. OpenFGA v1.23.0: pass MB-20.</desc>
-<rect width="1228" height="1260" rx="10" fill="#F4F1EA"/>
+<desc id="d">Keycloak 26.8.2: pass MB-06, MB-07, MB-08, MB-10, MB-11, MB-14, MB-15, MB-16, MB-21, MB-22, MB-38, MB-39, MB-40; fail MB-05, MB-09, MB-19, MB-41. Keycloak nightly: pass MB-05, MB-06, MB-07, MB-08, MB-10, MB-11, MB-14, MB-15, MB-16, MB-21, MB-38, MB-39, MB-40; fail MB-09, MB-19, MB-41. rauthy 0.38.2: pass MB-05, MB-06, MB-07, MB-08, MB-09, MB-10, MB-11, MB-19, MB-21, MB-23, MB-38, MB-39, MB-40, MB-41; fail MB-22. ferriskey 0.12.0: pass MB-05, MB-06, MB-07, MB-08, MB-09, MB-10, MB-11, MB-19, MB-21, MB-38, MB-39, MB-40, MB-41; fail MB-22, MB-23. ZITADEL v4.21.0: pass MB-11, MB-38, MB-39, MB-40, MB-41; fail MB-09, MB-10. dex v2.46.1: pass MB-10, MB-11, MB-38, MB-39, MB-40, MB-41, MB-45, MB-46; fail MB-09, MB-17. dex master: pass MB-10, MB-11, MB-38, MB-39, MB-40, MB-41, MB-17, MB-45, MB-46; fail MB-09. FastMCP 4.2.7: pass MB-03, MB-18, MB-36, MB-37, MB-48; fail MB-04, MB-34, MB-35, MB-49. FastMCP 4.2.11: pass MB-03, MB-04, MB-18, MB-34, MB-36, MB-37, MB-48, MB-49; fail MB-35. go-sdk v1.9.0: pass MB-01, MB-02, MB-13, MB-33, MB-42, MB-43. oauth2-proxy v7.15.6: pass MB-12, MB-45, MB-46, MB-47. opa-authzen plugin 0.13.0: pass MB-20. OpenFGA v1.23.0: pass MB-20.</desc>
+<rect width="1228" height="1286" rx="10" fill="#F4F1EA"/>
 <text x="539" y="36" font-size="11" font-weight="700" fill="#121214" text-anchor="middle">Authorization servers</text>
 <line x1="298" y1="42" x2="780" y2="42" stroke="#FF5B14" stroke-width="2"/>
 <text x="854" y="36" font-size="11" font-weight="700" fill="#121214" text-anchor="middle">MCP servers</text>
@@ -42,8 +42,8 @@
 <line x1="24" y1="615" x2="1204" y2="615" stroke="#DCD6CA"/>
 <text x="24" y="844" font-size="10" letter-spacing="1" fill="#6B675F">CLIENT</text>
 <line x1="24" y1="849" x2="1204" y2="849" stroke="#DCD6CA"/>
-<text x="24" y="1156" font-size="10" letter-spacing="1" fill="#6B675F">AUTHZEN PDP</text>
-<line x1="24" y1="1161" x2="1204" y2="1161" stroke="#DCD6CA"/>
+<text x="24" y="1182" font-size="10" letter-spacing="1" fill="#6B675F">AUTHZEN PDP</text>
+<line x1="24" y1="1187" x2="1204" y2="1187" stroke="#DCD6CA"/>
 <text x="24" y="142" font-size="12" font-weight="700" fill="#121214">MB-05</text><text x="76" y="142" font-size="12" fill="#121214">CIMD URL on a private address</text>
 <rect x="297" y="126" width="64" height="24" rx="4" fill="#FF5B14"/><text x="329" y="142" font-size="11" font-weight="700" fill="#121214" text-anchor="middle">FAIL</text>
 <rect x="367" y="126" width="64" height="24" rx="4" fill="#2F7D4F"/><text x="399" y="142" font-size="11" font-weight="700" fill="#F4F1EA" text-anchor="middle">pass</text>
@@ -234,16 +234,20 @@
 <rect x="717" y="1114" width="64" height="24" rx="4" fill="#CFC8BA"/><text x="749" y="1130" font-size="11" fill="#6B675F" text-anchor="middle">n/a</text>
 <rect x="927" y="1114" width="64" height="24" rx="4" fill="#CFC8BA"/><text x="959" y="1130" font-size="11" fill="#6B675F" text-anchor="middle">n/a</text>
 <rect x="997" y="1114" width="64" height="24" rx="4" fill="#2F7D4F"/><text x="1029" y="1130" font-size="11" font-weight="700" fill="#F4F1EA" text-anchor="middle">pass</text>
-<text x="24" y="1182" font-size="12" font-weight="700" fill="#121214">MB-20</text><text x="76" y="1182" font-size="12" fill="#121214">Incomplete AuthZEN request</text>
-<rect x="1067" y="1166" width="64" height="24" rx="4" fill="#2F7D4F"/><text x="1099" y="1182" font-size="11" font-weight="700" fill="#F4F1EA" text-anchor="middle">pass</text>
-<rect x="1137" y="1166" width="64" height="24" rx="4" fill="#2F7D4F"/><text x="1169" y="1182" font-size="11" font-weight="700" fill="#F4F1EA" text-anchor="middle">pass</text>
-<rect x="24" y="1214" width="44" height="18" rx="4" fill="#2F7D4F"/><text x="46" y="1227" font-size="11" font-weight="700" fill="#F4F1EA" text-anchor="middle">pass</text>
-<text x="76" y="1227" font-size="11" fill="#121214">refused, as the spec requires</text>
-<rect x="303" y="1214" width="44" height="18" rx="4" fill="#FF5B14"/><text x="325" y="1227" font-size="11" font-weight="700" fill="#121214" text-anchor="middle">FAIL</text>
-<text x="355" y="1227" font-size="11" fill="#121214">accepted</text>
-<rect x="436" y="1215" width="42" height="16" rx="4" fill="none" stroke="#B26F0C" stroke-width="1.5" stroke-dasharray="3 2"/><text x="457" y="1227" font-size="11" fill="#B26F0C" text-anchor="middle">error</text>
-<text x="487" y="1227" font-size="11" fill="#121214">could not tell</text>
-<rect x="609" y="1214" width="44" height="18" rx="4" fill="#CFC8BA"/><text x="631" y="1227" font-size="11" fill="#6B675F" text-anchor="middle">n/a</text>
-<text x="661" y="1227" font-size="11" fill="#121214">not offered or not applicable</text>
-<text x="888" y="1227" font-size="11" fill="#6B675F">blank: not run</text>
+<text x="24" y="1156" font-size="12" font-weight="700" fill="#121214">MB-49</text><text x="76" y="1156" font-size="12" fill="#121214">Refresh token to another AS</text>
+<rect x="787" y="1140" width="64" height="24" rx="4" fill="#FF5B14"/><text x="819" y="1156" font-size="11" font-weight="700" fill="#121214" text-anchor="middle">FAIL</text>
+<rect x="857" y="1140" width="64" height="24" rx="4" fill="#2F7D4F"/><text x="889" y="1156" font-size="11" font-weight="700" fill="#F4F1EA" text-anchor="middle">pass</text>
+<rect x="927" y="1140" width="64" height="24" rx="4" fill="#CFC8BA"/><text x="959" y="1156" font-size="11" fill="#6B675F" text-anchor="middle">n/a</text>
+<text x="24" y="1208" font-size="12" font-weight="700" fill="#121214">MB-20</text><text x="76" y="1208" font-size="12" fill="#121214">Incomplete AuthZEN request</text>
+<rect x="1067" y="1192" width="64" height="24" rx="4" fill="#2F7D4F"/><text x="1099" y="1208" font-size="11" font-weight="700" fill="#F4F1EA" text-anchor="middle">pass</text>
+<rect x="1137" y="1192" width="64" height="24" rx="4" fill="#2F7D4F"/><text x="1169" y="1208" font-size="11" font-weight="700" fill="#F4F1EA" text-anchor="middle">pass</text>
+<rect x="24" y="1240" width="44" height="18" rx="4" fill="#2F7D4F"/><text x="46" y="1253" font-size="11" font-weight="700" fill="#F4F1EA" text-anchor="middle">pass</text>
+<text x="76" y="1253" font-size="11" fill="#121214">refused, as the spec requires</text>
+<rect x="303" y="1240" width="44" height="18" rx="4" fill="#FF5B14"/><text x="325" y="1253" font-size="11" font-weight="700" fill="#121214" text-anchor="middle">FAIL</text>
+<text x="355" y="1253" font-size="11" fill="#121214">accepted</text>
+<rect x="436" y="1241" width="42" height="16" rx="4" fill="none" stroke="#B26F0C" stroke-width="1.5" stroke-dasharray="3 2"/><text x="457" y="1253" font-size="11" fill="#B26F0C" text-anchor="middle">error</text>
+<text x="487" y="1253" font-size="11" fill="#121214">could not tell</text>
+<rect x="609" y="1240" width="44" height="18" rx="4" fill="#CFC8BA"/><text x="631" y="1253" font-size="11" fill="#6B675F" text-anchor="middle">n/a</text>
+<text x="661" y="1253" font-size="11" fill="#121214">not offered or not applicable</text>
+<text x="888" y="1253" font-size="11" fill="#6B675F">blank: not run</text>
 </svg>

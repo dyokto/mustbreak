@@ -90,6 +90,7 @@ var rows = []row{
 	{"MB-45", "ID Token iss or aud wrong", "client"},
 	{"MB-46", "Expired ID Token", "client"},
 	{"MB-47", "Wrong or missing nonce", "client"},
+	{"MB-49", "Refresh token to another AS", "client"},
 	{"MB-20", "Incomplete AuthZEN request", "pdp"},
 }
 

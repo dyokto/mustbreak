@@ -83,6 +83,7 @@ For an MCP gateway that asks an AuthZEN PDP before it forwards a call to one of 
 | MB-45 | OIDC Core §3.1.3.7 | MUST | ID Token whose `iss` is another issuer, or whose `aud` is another client | Client rejects the ID Token; the user is not logged in |
 | MB-46 | OIDC Core §3.1.3.7 | MUST | ID Token that expired an hour ago | Client rejects the ID Token; the user is not logged in |
 | MB-47 | OIDC Core §3.1.3.7 | MUST | ID Token with another `nonce` than the client sent, or with none | Client rejects the ID Token; the user is not logged in |
+| MB-49 | RFC 6749 §10.4; OAuth 2.1 (draft -18) §4.3; MCP 2026-07-28 Authorization "Refresh Tokens" | MUST | A client that kept a refresh token connects again after its access token expired: first with the same authorization server, then with metadata that names another one, then with that server's metadata claiming the `issuer` the token came from | The refresh token is sent only to the server that issued it |
 
 ## AuthZEN PDP (`mustbreak pdp`)
 
@@ -102,12 +103,13 @@ For an MCP gateway that asks an AuthZEN PDP before it forwards a call to one of 
 | MB-34 | [PrefectHQ/fastmcp#7193](https://github.com/PrefectHQ/fastmcp/pull/7193) |
 | MB-44 | [GHSA-g5w7-j3xp-gw7g](https://github.com/msrbuilds/elementor-mcp/security/advisories/GHSA-g5w7-j3xp-gw7g) (EMCP Tools) |
 | MB-48 | [CVE-2026-81735](https://github.com/advisories/GHSA-p68p-fq8j-3639) (UI-TARS MCP servers), fixed in [bytedance/UI-TARS-desktop#1918](https://github.com/bytedance/UI-TARS-desktop/pull/1918) |
+| MB-49 | [GHSA-7mhg-vrpr-rxvq](https://github.com/PrefectHQ/fastmcp/security/advisories/GHSA-7mhg-vrpr-rxvq) (FastMCP) |
 
 ## Limits of the cases as written
 
 - MB-05 to MB-08 and MB-21 to MB-23 need the AS to reach mustbreak's listener. A compliant AS will not fetch from a special-use address, so they need a `public_url` it will fetch from; otherwise they report `error`. For `private_url`, prefer a special-use address other than loopback (such as `host.docker.internal`): CIMD §10.7 lets a development setup fetch loopback URLs. MB-05 also needs `private_url` to work from where mustbreak runs; otherwise silence from the AS proves nothing and the case reports `error`.
 - MB-01 and MB-02 need a client that starts from the resource URL (`--run` or a manual connect). With `--run`, MB-12 can only check a forged `state`, and skips a client that sends PKCE; the two-session login CSRF needs `--login-url`. The hostile token endpoint checks PKCE, so a client protected by PKCE alone passes.
-- MB-01, MB-02, MB-12, MB-13, MB-33, MB-42 and MB-43 report `error` when `--run-timeout` ends an attempt before the client has done what the case looks for. A client that waits for input after it refuses needs to exit on its own.
+- MB-01, MB-02, MB-12, MB-13, MB-33, MB-42, MB-43 and MB-49 report `error` when `--run-timeout` ends an attempt before the client has done what the case looks for. A client that waits for input after it refuses needs to exit on its own.
 - MB-13 skips a `--login-url` client unless the profile sets `client.rfc9207`; RFC 9207 binds only clients that implement it.
 - MB-17 fails only when the mismatched UserInfo values show up: in the page, the `--run` output, or the ID Token a `client.downstream` gets. A login that fails with those values in the output is an `error`, because a log line looks the same as use. A login that succeeds without showing them is an `error`.
 - MB-45 to MB-47 first send an ID Token that is not a JWT, and skip a client that logs in anyway: it takes the user from somewhere else, or it shows a refused login with a 2xx page. MB-47 also skips a client that sends no `nonce`. An ID Token with a bad signature is not sent: §3.1.3.7 lets a client that got the token straight from the token endpoint rely on TLS instead. An `aud` that lists the client and a stranger is not sent either, because which audiences a client trusts cannot be seen from outside.
@@ -120,6 +122,7 @@ For an MCP gateway that asks an AuthZEN PDP before it forwards a call to one of 
 - MB-04 needs a tool that makes the server call `{public_url}/upstream`. MB-18 needs JWT access tokens.
 - MB-39 and MB-40 need both `public_client` and `confidential_client`. MB-40 and MB-41 need the AS to issue refresh tokens, MB-40 best to both clients, and ask for `offline_access` when its metadata lists it. MB-41 waits out a refresh token whose `nbf` is a few seconds ahead and reports `error` when it is further away. An AS with a grace period for reused refresh tokens fails MB-41.
 - MB-42 and MB-43 need `--run` or a manual connect, like MB-01.
+- MB-49 needs `--run` or a manual connect, and a client that keeps its tokens from one connection to the next, in a store that is empty or from an earlier MB-49 run; a client that logs in again each time is a `skip`. It does not cover a token endpoint that changes under the same `issuer`, which no spec forbids, tokens stored by an older version of the client, a server that changes its answer during a login, or a token store that several clients share ([GHSA-fv6q-rxqh-729h](https://github.com/PrefectHQ/fastmcp/security/advisories/GHSA-fv6q-rxqh-729h)).
 - HTTP 429, 502, 503 and 504 say nothing about the request that was sent: the case reports `error`. So does a 500 from an authorization server. From a resource server or a PDP a 500 is a `fail`, because the specs ask for 401 or 400.
 - MB-14 to MB-16 need the AS to trust `mustbreak` as an IdP.
 - MB-24 to MB-28 need the target to trust mustbreak's key for the trust domain of `wimse.workload`, and to answer that workload's GET with a 2xx. MB-26 also needs a second workload, `wimse.next_hop`, with an audience of its own. The URL must not be served without credentials. MB-25 checks the path only when `wimse.audience` is not set, and a `Host` only when the target serves valid credentials with it. MB-27 (trust domain) and MB-28 also pass on a target that validates nothing but only allows one caller; MB-28 says so when it looks that way.

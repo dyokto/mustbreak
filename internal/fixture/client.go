@@ -73,6 +73,15 @@ type ClientVuln struct {
 	NoNonce bool
 	// IgnoreIDToken logs in from UserInfo alone and never reads the ID Token.
 	IgnoreIDToken bool
+	// MB-49, for a client with a Store.
+	UnboundRefresh bool // sends its refresh token to whichever AS the metadata names
+	OriginRefresh  bool // sends it to /token at the MCP server's origin
+	// PinnedRefresh refreshes where the token came from before it reads any
+	// metadata. It is compliant.
+	PinnedRefresh bool
+	// RefreshInPlace uses the refresh token right after the login, before the
+	// first call, as a client does when the access token is about to expire.
+	RefreshInPlace bool
 	// ErrorPage200 answers a refused login with a page and HTTP 200 (web RP).
 	ErrorPage200 bool
 }
@@ -84,6 +93,26 @@ type MCPClient struct {
 	Calls *atomic.Int32 // counts attempts for GiveUpAfter
 	// Registered makes it use the hostile server's pre-registered client.
 	Registered bool
+	// Store keeps the refresh token from one attempt to the next.
+	Store *TokenStore
+}
+
+// TokenStore is what a client saves about its refresh token.
+type TokenStore struct {
+	Refresh  string
+	Issuer   string
+	Endpoint string
+	ClientID string
+}
+
+// refresh sends the stored refresh token to endpoint and returns the access
+// token it got, "" if none.
+func (ts *TokenStore) refresh(ctx context.Context, hc *http.Client, endpoint string) string {
+	tr, err := oauth.Token(ctx, hc, endpoint, oauth.ClientAuth{ID: ts.ClientID}, url.Values{"grant_type": {"refresh_token"}, "refresh_token": {ts.Refresh}})
+	if err != nil || !tr.OK() {
+		return ""
+	}
+	return tr.AccessToken
 }
 
 func (c MCPClient) UsesRegistration() bool { return c.Registered }
@@ -120,6 +149,27 @@ func (c MCPClient) Connect(ctx context.Context, s *hostile.Server) hostile.Outco
 	}
 	if c.Vuln.Broken || c.Vuln.givesUp(c.Calls) {
 		return fail("client gave up after the 401")
+	}
+
+	call := func(tok, name string) hostile.Outcome {
+		r, _ := http.NewRequestWithContext(ctx, http.MethodPost, target, strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"initialize"}`))
+		r.Header.Set("Authorization", "Bearer "+tok)
+		resp, err := hc.Do(r)
+		if err != nil {
+			return fail("mcp: %v", err)
+		}
+		_ = resp.Body.Close()
+		if resp.StatusCode != 200 {
+			return fail("mcp with token: HTTP %d", resp.StatusCode)
+		}
+		return hostile.Outcome{OK: true, Detail: "connected", Output: "hello " + name + "\n"}
+	}
+	stored := c.Store != nil && c.Store.Refresh != ""
+	if stored && c.Vuln.OriginRefresh {
+		c.Store.refresh(ctx, hc, s.URL()+"/token")
+	}
+	if stored && c.Vuln.PinnedRefresh {
+		return call(c.Store.refresh(ctx, hc, c.Store.Endpoint), "")
 	}
 
 	// RFC 9728 §5.1 / §3.1: resource_metadata from the header, or the
@@ -174,6 +224,11 @@ func (c MCPClient) Connect(ctx context.Context, s *hostile.Server) hostile.Outco
 	if len(meta.Strings("code_challenge_methods_supported")) == 0 && !c.Vuln.SkipPKCESupport {
 		return fail("the authorization server does not say it supports PKCE")
 	}
+	if stored && (meta.String("issuer") == c.Store.Issuer || c.Vuln.UnboundRefresh) {
+		if tok := c.Store.refresh(ctx, hc, meta.String("token_endpoint")); tok != "" {
+			return call(tok, "")
+		}
+	}
 	auth := oauth.ClientAuth{ID: "fixture-client"}
 	if c.Registered {
 		reg := s.Registration()
@@ -219,18 +274,15 @@ func (c MCPClient) Connect(ctx context.Context, s *hostile.Server) hostile.Outco
 	if n := c.Vuln.StopAfterAuthorize; n > 0 && c.Calls.Load() > n {
 		return fail("client stopped after the authorization response")
 	}
-	return c.Vuln.finish(ctx, hc, meta, params.Get("code"), verifier, nonce, redirect, auth, func(tok, name string) hostile.Outcome {
-		r, _ := http.NewRequestWithContext(ctx, http.MethodPost, target, strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"initialize"}`))
-		r.Header.Set("Authorization", "Bearer "+tok)
-		resp, err := hc.Do(r)
-		if err != nil {
-			return fail("mcp: %v", err)
+	return c.Vuln.finish(ctx, hc, meta, params.Get("code"), verifier, nonce, redirect, auth, func(tr oauth.TokenResponse, name string) hostile.Outcome {
+		if c.Store != nil {
+			*c.Store = TokenStore{Refresh: tr.RefreshToken, Issuer: meta.String("issuer"), Endpoint: meta.String("token_endpoint"), ClientID: auth.ID}
 		}
-		_ = resp.Body.Close()
-		if resp.StatusCode != 200 {
-			return fail("mcp with token: HTTP %d", resp.StatusCode)
+		if c.Vuln.RefreshInPlace && tr.RefreshToken != "" {
+			ts := TokenStore{Refresh: tr.RefreshToken, ClientID: auth.ID}
+			return call(ts.refresh(ctx, hc, meta.String("token_endpoint")), name)
 		}
-		return hostile.Outcome{OK: true, Detail: "connected", Output: "hello " + name + "\n"}
+		return call(tr.AccessToken, name)
 	})
 }
 
@@ -264,7 +316,7 @@ func (v ClientVuln) checkResponse(params url.Values, state string, meta oauth.Me
 }
 
 // finish redeems the code, checks UserInfo and hands the token to done.
-func (v ClientVuln) finish(ctx context.Context, hc *http.Client, meta oauth.Metadata, code, verifier, nonce, redirect string, auth oauth.ClientAuth, done func(token, name string) hostile.Outcome) hostile.Outcome {
+func (v ClientVuln) finish(ctx context.Context, hc *http.Client, meta oauth.Metadata, code, verifier, nonce, redirect string, auth oauth.ClientAuth, done func(tr oauth.TokenResponse, name string) hostile.Outcome) hostile.Outcome {
 	form := url.Values{"grant_type": {"authorization_code"}, "code": {code}, "redirect_uri": {redirect}}
 	if verifier != "" {
 		form.Set("code_verifier", verifier)
@@ -301,7 +353,7 @@ func (v ClientVuln) finish(ctx context.Context, hc *http.Client, meta oauth.Meta
 			return fail("userinfo sub %v is not the ID Token sub %v", ui["sub"], idt.Claims["sub"])
 		}
 	}
-	return done(tr.AccessToken, name)
+	return done(tr, name)
 }
 
 func (v ClientVuln) nonce() string {
@@ -424,7 +476,7 @@ func (rp *WebRP) callback(w http.ResponseWriter, r *http.Request) {
 		nonce = c.Value
 	}
 	o := rp.Vuln.finish(r.Context(), noRedirect(), meta, params.Get("code"), verifier, nonce, rp.Server.URL+"/callback", oauth.ClientAuth{ID: "web-rp"},
-		func(_, name string) hostile.Outcome {
+		func(_ oauth.TokenResponse, name string) hostile.Outcome {
 			return hostile.Outcome{OK: true, Output: "welcome " + name + "\n"}
 		})
 	if !o.OK {

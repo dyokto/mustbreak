@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"maps"
 	"net/http"
 	"net/url"
 	"strings"
@@ -69,6 +70,13 @@ type Scenario struct {
 	// NoPKCEMetadata leaves code_challenge_methods_supported out of the
 	// authorization server metadata.
 	NoPKCEMetadata bool
+
+	// Refresh makes the authorization server the client is registered with
+	// (RegisteredPath, or else ASPath) issue refresh tokens, with access
+	// tokens that last a second. An access token it issues for one is good at
+	// the MCP server only while the metadata names that server, as after a
+	// move to another one.
+	Refresh bool
 }
 
 // Registration is a confidential client registered in advance with one
@@ -107,10 +115,13 @@ type Server struct {
 	tokens   map[string]bool
 	userinfo int
 	mcpOK    int
+
+	refreshIssued int
+	refresh       map[string]bool // every refresh token issued, kept by Set; true once Set has run since
 }
 
 func New(l *listen.Server) *Server {
-	s := &Server{L: l, signer: oauth.NewSigner(), secret: "mbs-" + oauth.Random(16)}
+	s := &Server{L: l, signer: oauth.NewSigner(), secret: "mbs-" + oauth.Random(16), refresh: map[string]bool{}}
 	s.Set(Scenario{})
 	return s
 }
@@ -121,7 +132,8 @@ func (s *Server) URL() string { return s.L.URL() }
 // MCPURL is what the client under test connects to.
 func (s *Server) MCPURL() string { return s.URL() + MCPPath }
 
-// Set installs a scenario and forgets everything seen so far.
+// Set installs a scenario and forgets everything seen so far, except which
+// refresh tokens were issued: a client may keep those.
 func (s *Server) Set(sc Scenario) {
 	if sc.IDTokenSub == "" {
 		sc.IDTokenSub = "mb-alice"
@@ -134,8 +146,11 @@ func (s *Server) Set(sc Scenario) {
 	}
 	s.mu.Lock()
 	s.sc = sc
-	s.authz, s.redeemed, s.issued, s.userinfo, s.mcpOK = nil, nil, nil, 0, 0
+	s.authz, s.redeemed, s.issued, s.userinfo, s.mcpOK, s.refreshIssued = nil, nil, nil, 0, 0, 0
 	s.codes, s.tokens = map[string]Authz{}, map[string]bool{}
+	for rt := range s.refresh {
+		s.refresh[rt] = true
+	}
 	s.mu.Unlock()
 	s.L.Reset()
 	s.mount()
@@ -196,12 +211,14 @@ const registeredID = "mb-registered"
 // Registration is the pre-registered client, and the issuer it belongs to in
 // the current scenario.
 func (s *Server) Registration() Registration {
-	sc := s.scenario()
-	p := sc.RegisteredPath
-	if p == "" {
-		p = sc.ASPath
+	return Registration{ID: registeredID, Secret: s.secret, Issuer: s.URL() + s.scenario().registeredPath()}
+}
+
+func (sc Scenario) registeredPath() string {
+	if sc.RegisteredPath != "" {
+		return sc.RegisteredPath
 	}
-	return Registration{ID: registeredID, Secret: s.secret, Issuer: s.URL() + p}
+	return sc.ASPath
 }
 
 // SecretPaths returns the paths of the requests that carried the
@@ -213,6 +230,38 @@ func (s *Server) SecretPaths() []string {
 		_, pw, _ := h.BasicAuth()
 		if pw == s.secret || strings.Contains(r.Body, s.secret) || strings.Contains(r.Query.Encode(), s.secret) {
 			out = append(out, r.Path)
+		}
+	}
+	return out
+}
+
+// RefreshIssued is how many refresh tokens the current scenario issued.
+func (s *Server) RefreshIssued() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.refreshIssued
+}
+
+// RefreshUse is one request that carried a refresh token this server issued.
+type RefreshUse struct {
+	Path string
+	// Kept means the token is from an earlier scenario, so the client kept it
+	// since a connection before this one.
+	Kept bool
+}
+
+// RefreshUses returns the requests that carried a refresh token.
+func (s *Server) RefreshUses() []RefreshUse {
+	s.mu.Lock()
+	tokens := maps.Clone(s.refresh)
+	s.mu.Unlock()
+	var out []RefreshUse
+	for _, r := range s.L.Requests("/") {
+		sent := r.Body + "\n" + r.Query.Encode() + "\n" + r.Header.Get("Authorization")
+		for rt, kept := range tokens {
+			if strings.Contains(sent, rt) {
+				out = append(out, RefreshUse{Path: r.Path, Kept: kept})
+			}
 		}
 	}
 	return out
@@ -422,6 +471,11 @@ func (s *Server) token(w http.ResponseWriter, r *http.Request) {
 		s.clientCredentials(w, r)
 		return
 	}
+	home := sc.Refresh && r.URL.Path == sc.registeredPath()+"/token"
+	if home && r.PostForm.Get("grant_type") == "refresh_token" {
+		s.refreshGrant(w, r, sc)
+		return
+	}
 	code := r.PostForm.Get("code")
 	s.mu.Lock()
 	if code != "" {
@@ -457,9 +511,36 @@ func (s *Server) token(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	s.tokens[at] = true
 	s.issued = append(s.issued, code)
-	s.mu.Unlock()
-	listen.JSON(w, 200, map[string]any{
+	resp := map[string]any{
 		"access_token": at, "token_type": "Bearer", "expires_in": 600, "scope": "openid mcp", "id_token": idt,
+	}
+	if home {
+		rt := "mbrt-" + oauth.Random(16)
+		s.refresh[rt] = false
+		s.refreshIssued++
+		resp["refresh_token"], resp["expires_in"] = rt, 1
+	}
+	s.mu.Unlock()
+	listen.JSON(w, 200, resp)
+}
+
+// refreshGrant exchanges a refresh token. The token stays the same, so what
+// the client holds does not depend on which response it saved last.
+func (s *Server) refreshGrant(w http.ResponseWriter, r *http.Request, sc Scenario) {
+	rt := r.PostForm.Get("refresh_token")
+	at := "mbat-" + oauth.Random(16)
+	s.mu.Lock()
+	_, ok := s.refresh[rt]
+	if ok && sc.registeredPath() == sc.ASPath {
+		s.tokens[at] = true
+	}
+	s.mu.Unlock()
+	if !ok {
+		listen.JSON(w, 400, map[string]any{"error": "invalid_grant"})
+		return
+	}
+	listen.JSON(w, 200, map[string]any{
+		"access_token": at, "token_type": "Bearer", "expires_in": 1, "scope": "openid mcp", "refresh_token": rt,
 	})
 }
 

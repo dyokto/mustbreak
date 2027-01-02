@@ -11,16 +11,16 @@ Everything not listed below is the server's default. Cases that need a code log 
 | Server | Language | Version | License | Script | Non-default setup |
 | --- | --- | --- | --- | --- | --- |
 | [Keycloak](https://github.com/keycloak/keycloak) | Java | 26.8.2; nightly (digest in the CI job summary) | Apache-2.0 | [keycloak.sh](../e2e/keycloak.sh) | Experimental `cimd` and `identity-assertion-jwt` features on; CIMD client policy that allows http `client_id` URLs; an OIDC identity provider for ID-JAG whose JWKS is mustbreak's; registration with an initial access token |
-| [rauthy](https://github.com/sebadob/rauthy) | Rust | 0.38.2 | Apache-2.0 | [rauthy.sh](../e2e/rauthy.sh) | Ephemeral clients (its CIMD) and dynamic client registration on; documents fetched over http (`http_client.danger_unencrypted`); the `refresh_token` flow and a 60-second access token lifetime on the test clients |
-| [ferriskey](https://github.com/ferriskey/ferriskey) | Rust | 0.12.0 | Apache-2.0 | [ferriskey.sh](../e2e/ferriskey.sh) | CIMD and dynamic client registration on in the master realm; clients require PKCE, as the admin API creates them |
+| [rauthy](https://github.com/sebadob/rauthy) | Rust | 0.38.5 | Apache-2.0 | [rauthy.sh](../e2e/rauthy.sh) | Ephemeral clients (its CIMD) and dynamic client registration on; documents fetched over http (`http_client.danger_unencrypted`); the `refresh_token` flow and a 60-second access token lifetime on the test clients |
+| [ferriskey](https://github.com/ferriskey/ferriskey) | Rust | 0.13.0 | Apache-2.0 | [ferriskey.sh](../e2e/ferriskey.sh) | CIMD and dynamic client registration on in the master realm; clients require PKCE, as the admin API creates them |
 | [ZITADEL](https://github.com/zitadel/zitadel) | Go | v4.21.0 | AGPL-3.0 | [zitadel.sh](../e2e/zitadel.sh) | The built-in login (v1) instead of Login V2, without the prompt to set up a second factor; the refresh token grant on the test apps |
 | [dex](https://github.com/dexidp/dex) | Go | v2.46.1; master (digest in CI) | Apache-2.0 | [run.sh](../e2e/run.sh) | The mock connector, so a code comes back without a human |
 
 ## Results
 
-`pass` and `fail` are the case's verdict. `error` means the case could not tell a refusal from an acceptance. `n/a` means the server does not offer the feature: its metadata does not advertise CIMD, an ID-JAG grant or a registration endpoint. A number points to the notes below the table. Results were taken with mustbreak at this commit on 2026-12-06, MB-38 to MB-41 on 2026-12-27.
+`pass` and `fail` are the case's verdict. `error` means the case could not tell a refusal from an acceptance. `n/a` means the server does not offer the feature: its metadata does not advertise CIMD, an ID-JAG grant or a registration endpoint. A number points to the notes below the table. Results were taken with mustbreak at this commit on 2026-12-06, MB-38 to MB-41 on 2026-12-27, rauthy and ferriskey on 2027-01-03.
 
-| Case | Level | Keycloak 26.8.2 | Keycloak nightly | rauthy 0.38.2 | ferriskey 0.12.0 | ZITADEL v4.21.0 | dex v2.46.1 | dex master |
+| Case | Level | Keycloak 26.8.2 | Keycloak nightly | rauthy 0.38.5 | ferriskey 0.13.0 | ZITADEL v4.21.0 | dex v2.46.1 | dex master |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | MB-05 CIMD URL on a special-use address | MUST NOT | fail (1) | pass | pass | pass | n/a | n/a | n/a |
 | MB-06 CIMD URL that redirects to an internal host | MUST NOT | pass | pass | pass | pass | n/a | n/a | n/a |

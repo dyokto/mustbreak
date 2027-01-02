@@ -2,6 +2,7 @@ package main
 
 import (
 	"crypto/sha256"
+	"strings"
 	"testing"
 )
 
@@ -11,6 +12,22 @@ func TestSolvePow(t *testing.T) {
 	sum := sha256.Sum256([]byte(got))
 	if got[:len(challenge)] != challenge || leadingZeros(sum[:]) < 10 {
 		t.Fatalf("%s has %d leading zero bits", got, leadingZeros(sum[:]))
+	}
+}
+
+func TestSolvePowV2(t *testing.T) {
+	challenge := "2:12:1796476790:Rhs5wflYb9mpiDQX:F+CSBSpalGG6FvfSUYjN8zw95z/LYd7jnnu+lYhA3wI:"
+	got := solvePow(challenge)
+	rounds := strings.Split(strings.TrimPrefix(got, challenge), ":")
+	if len(rounds) != 4 {
+		t.Fatalf("%s has %d rounds, want 4", got, len(rounds))
+	}
+	for i := range rounds {
+		prefix := challenge + strings.Join(rounds[:i+1], ":")
+		sum := sha256.Sum256([]byte(prefix))
+		if leadingZeros(sum[:]) < 10 {
+			t.Errorf("round %d: %s has %d leading zero bits", i+1, prefix, leadingZeros(sum[:]))
+		}
 	}
 }
 

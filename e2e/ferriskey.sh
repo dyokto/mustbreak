@@ -3,7 +3,7 @@
 # status with the expected file. CIMD and dynamic client registration are on
 # in the master realm; e2e/login logs in through ferriskey's JSON login.
 #
-#   FERRISKEY_IMAGE=ghcr.io/ferriskey/ferriskey-api:0.12.0 EXPECT=e2e/expect/ferriskey-0.12.0.txt e2e/ferriskey.sh
+#   FERRISKEY_IMAGE=ghcr.io/ferriskey/ferriskey-api:0.13.0 EXPECT=e2e/expect/ferriskey-0.13.0.txt e2e/ferriskey.sh
 #
 # ferriskey fetches client documents from public addresses over https only,
 # so mustbreak's listener serves TLS with a certificate from a CA made here,

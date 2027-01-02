@@ -74,7 +74,7 @@ CI runs the cases against 13 open-source implementations, 16 builds in all, on e
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/results-dark.svg">
-  <img alt="Grid of e2e results, one row per case and one column per implementation. Authorization servers: Keycloak 26.8.2 and nightly, rauthy 0.38.2, ferriskey 0.12.0, ZITADEL v4.21.0, dex v2.46.1 and master, workers-oauth-provider v1.5.0. MCP server: FastMCP 4.2.7 and 4.2.11. MCP SDKs: Python v2.4.1, TypeScript v2.6.0 and Go v1.9.0. Client: oauth2-proxy v7.15.6. AuthZEN PDPs: opa-authzen-plugin 0.13.0 and OpenFGA v1.23.0. The full list of statuses is in docs/interop.md." src="docs/img/results-light.svg" width="100%">
+  <img alt="Grid of e2e results, one row per case and one column per implementation. Authorization servers: Keycloak 26.8.2 and nightly, rauthy 0.38.5, ferriskey 0.13.0, ZITADEL v4.21.0, dex v2.46.1 and master, workers-oauth-provider v1.5.0. MCP server: FastMCP 4.2.7 and 4.2.11. MCP SDKs: Python v2.4.1, TypeScript v2.6.0 and Go v1.9.0. Client: oauth2-proxy v7.15.6. AuthZEN PDPs: opa-authzen-plugin 0.13.0 and OpenFGA v1.23.0. The full list of statuses is in docs/interop.md." src="docs/img/results-light.svg" width="100%">
 </picture>
 
 [docs/interop.md](docs/interop.md) has the setup of each target, every status and the reason for each fail.

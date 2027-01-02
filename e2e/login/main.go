@@ -241,15 +241,29 @@ func acceptAll(raw json.RawMessage) any {
 }
 
 // solvePow solves an spow challenge: the first counter for which
-// sha256(challenge + counter) starts with difficulty zero bits.
+// sha256(challenge + counter) starts with difficulty zero bits. Version 2
+// (rauthy 0.38.5) chains four rounds of two bits less, joined by colons.
 func solvePow(challenge string) string {
-	challenge = strings.Trim(strings.TrimSpace(challenge), `"`)
-	difficulty, _ := strconv.Atoi(challenge[2:4])
+	solved := strings.Trim(strings.TrimSpace(challenge), `"`)
+	difficulty, _ := strconv.Atoi(solved[2:4])
+	if solved[0] != '2' {
+		return solveRound(solved, difficulty)
+	}
+	for round := range 4 {
+		if round > 0 {
+			solved += ":"
+		}
+		solved = solveRound(solved, difficulty-2)
+	}
+	return solved
+}
+
+func solveRound(prefix string, difficulty int) string {
 	for counter := 0; ; counter++ {
-		c := strconv.Itoa(counter)
-		sum := sha256.Sum256([]byte(challenge + c))
+		solved := prefix + strconv.Itoa(counter)
+		sum := sha256.Sum256([]byte(solved))
 		if leadingZeros(sum[:]) >= difficulty {
-			return challenge + c
+			return solved
 		}
 	}
 }

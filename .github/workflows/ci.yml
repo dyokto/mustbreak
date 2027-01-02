@@ -116,16 +116,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: rauthy 0.38.2
+          - name: rauthy 0.38.5
             script: e2e/rauthy.sh
             var: RAUTHY_IMAGE
-            image: ghcr.io/sebadob/rauthy:0.38.2@sha256:a26b74e0df2d2f0c831f4c2e206dfc60071fec73deeff1e66d8759569e87d62d
-            expect: e2e/expect/rauthy-0.38.2.txt
-          - name: ferriskey 0.12.0
+            image: ghcr.io/sebadob/rauthy:0.38.5@sha256:21d2ecaa95c5dc47f40182d427ae3c3fb8645e0241cbf9833f904e5cd529f423
+            expect: e2e/expect/rauthy-0.38.5.txt
+          - name: ferriskey 0.13.0
             script: e2e/ferriskey.sh
             var: FERRISKEY_IMAGE
-            image: ghcr.io/ferriskey/ferriskey-api:0.12.0@sha256:b861702069d87ab74a55eda3e123703ce1d517548ec4b3444f4de72417278b5d
-            expect: e2e/expect/ferriskey-0.12.0.txt
+            image: ghcr.io/ferriskey/ferriskey-api:0.13.0@sha256:1a55dbca7e0241641d56eee181b43b8f7d397f9e3966b727fc5a08479a01939a
+            expect: e2e/expect/ferriskey-0.13.0.txt
           - name: ZITADEL v4.21.0
             script: e2e/zitadel.sh
             var: ZITADEL_IMAGE

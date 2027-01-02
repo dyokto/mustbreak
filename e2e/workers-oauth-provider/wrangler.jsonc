@@ -1,0 +1,7 @@
+{
+  "name": "mustbreak-e2e",
+  "main": "index.ts",
+  "compatibility_date": "2026-07-29",
+  "compatibility_flags": ["global_fetch_strictly_public"],
+  "kv_namespaces": [{ "binding": "OAUTH_KV", "id": "mustbreak-e2e" }]
+}

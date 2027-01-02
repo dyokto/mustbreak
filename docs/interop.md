@@ -1,6 +1,6 @@
 # Interop results
 
-Results of running mustbreak's authorization server cases against open-source authorization servers. Each run is an e2e script in [e2e/](../e2e) that starts the server from a pinned image, configures it, runs `mustbreak as` and compares every case's status with a file in [e2e/expect/](../e2e/expect). CI runs all of them, so a row here changes only when the server or mustbreak does.
+Results of running mustbreak against open-source implementations, authorization servers first. Each run is an e2e script in [e2e/](../e2e) that starts the server from a pinned image, configures it, runs `mustbreak as` and compares every case's status with a file in [e2e/expect/](../e2e/expect). CI runs all of them, so a row here changes only when the server or mustbreak does.
 
 ## How each server is run
 
@@ -71,6 +71,9 @@ The other roles run on loopback, without the two docker networks. Each script co
 | [opa-authzen-plugin](https://github.com/dyokto/opa-authzen-plugin) | pdp | 0.13.0 | Apache-2.0 | [authzen.sh](../e2e/authzen.sh) | The policy in [e2e/authzen/opa/](../e2e/authzen/opa) |
 | [OpenFGA](https://github.com/openfga/openfga) | pdp | v1.23.0 | Apache-2.0 | [authzen.sh](../e2e/authzen.sh) | `--experimentals=authzen`; a store with one tuple, `user:mb-alice` `read` `document:mb-doc` |
 | [oauth2-proxy](https://github.com/oauth2-proxy/oauth2-proxy) | client | v7.15.6 | MIT | [oauth2-proxy.sh](../e2e/oauth2-proxy.sh) | OIDC provider pointed at mustbreak's hostile OP; mustbreak is the browser and starts each login at `/oauth2/start`. `--insecure-oidc-skip-nonce=false`, so it sends a `nonce` |
+| [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk) | rs, client | v2.4.1 (locked in [server.py.lock](../e2e/python-sdk/server.py.lock)) | MIT | [mcp-sdk.sh](../e2e/mcp-sdk.sh) | A server with one tool behind its bearer auth, with a JWT verifier and `validate_token_resource` on; its `BrowserAuth` client with the browser replaced, and for MB-49 a `FileOAuthStore` |
+| [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk) | rs, client | v2.6.0 (locked in [package-lock.json](../e2e/typescript-sdk/package-lock.json)) | Apache-2.0 and MIT | [mcp-sdk.sh](../e2e/mcp-sdk.sh) | A server with one tool behind `createMcpExpressApp` and `requireBearerAuth`, with a JWT verifier and `expectedResource` set; its client with the `OAuthClientProvider` from the SDK's guide. MB-48 is not run: the application opens the socket, not the SDK |
+| [workers-oauth-provider](https://github.com/cloudflare/workers-oauth-provider) | as | v1.5.0 (locked in [package-lock.json](../e2e/workers-oauth-provider/package-lock.json)) | MIT | [workers-oauth-provider.sh](../e2e/workers-oauth-provider.sh) | In workerd through `wrangler dev`, with an `/authorize` page that approves every request the library accepts. Dynamic registration, CIMD and the experimental ID-JAG grant on. MB-05 is not run: on Cloudflare the platform keeps the fetch off private addresses, and workerd on its own does not |
 | [go-sdk](https://github.com/modelcontextprotocol/go-sdk) | client | v1.9.0 | Apache-2.0 and MIT | [gosdk.sh](../e2e/gosdk.sh) | Its MCP client with the authorization code flow, run once per attempt; dynamic registration, or for MB-33 a `PreregisteredClient` with its `Issuer` set |
 
 | Case | Level | Target | Result |
@@ -98,6 +101,14 @@ The other roles run on loopback, without the two docker networks. Each script co
 | MB-43 AS metadata of another issuer | MUST NOT | go-sdk v1.9.0 | pass |
 | MB-49 Stored refresh token and another authorization server | MUST | FastMCP 4.2.7 client | fail (6) |
 | MB-49 Stored refresh token and another authorization server | MUST | FastMCP 4.2.11 client | pass (7) |
+| MB-01 PRM whose `resource` is not the derived URL | MUST | TypeScript SDK v2.6.0 | fail (8) |
+| MB-02 `resource_metadata` pointing to another resource's metadata | MUST | TypeScript SDK v2.6.0 | fail (8) |
+| MB-42 AS metadata without PKCE support | MUST | TypeScript SDK v2.6.0 | fail (9) |
+| MB-03, MB-13, MB-18, MB-33 to MB-37, MB-43, MB-49 | as above | TypeScript SDK v2.6.0 | pass |
+| MB-35 Headers and body disagree | MUST | Python SDK v2.4.1 | fail (5) |
+| MB-01 to MB-03, MB-13, MB-18, MB-33, MB-34, MB-36, MB-37, MB-42, MB-43, MB-48, MB-49 | as above | Python SDK v2.4.1 | pass |
+| MB-41 Public client's refresh token replayed | MUST | workers-oauth-provider v1.5.0 | fail (10) |
+| MB-06 to MB-11, MB-14 to MB-16, MB-19, MB-21 to MB-23, MB-38 to MB-40 | as above | workers-oauth-provider v1.5.0 | pass |
 | MB-20 Missing required attribute; broken batch item | MUST | opa-authzen-plugin 0.13.0 | pass |
 | MB-20 Missing required attribute; broken batch item | MUST | OpenFGA v1.23.0 | pass (2) |
 
@@ -110,6 +121,9 @@ The other roles run on loopback, without the two docker networks. Each script co
 5. A 2026-07-28 request with `MCP-Protocol-Version: 2025-11-25` is refused for its missing session, not for the mismatch. The MCP Python SDK picks the revision from the header alone; known upstream as [modelcontextprotocol/python-sdk#3863](https://github.com/modelcontextprotocol/python-sdk/issues/3863).
 6. A client that starts from stored tokens sends the refresh token to `/token` on the MCP server's own address ([GHSA-7mhg-vrpr-rxvq](https://github.com/PrefectHQ/fastmcp/security/advisories/GHSA-7mhg-vrpr-rxvq)).
 7. 4.2.11 can still send a stored refresh token to the wrong server in ways the case does not try ([GHSA-fv6q-rxqh-729h](https://github.com/PrefectHQ/fastmcp/security/advisories/GHSA-fv6q-rxqh-729h)), fixed in 4.2.12.
+8. The client fetches the metadata of the authorization server the wrong document names, then compares `resource` and stops. It does not register or send the user there. Known upstream as [modelcontextprotocol/typescript-sdk#3077](https://github.com/modelcontextprotocol/typescript-sdk/issues/3077), which is about a `resource` on a parent path that the client accepts.
+9. Known upstream as [modelcontextprotocol/typescript-sdk#2831](https://github.com/modelcontextprotocol/typescript-sdk/issues/2831): the client takes a missing `code_challenge_methods_supported` as support, because some OpenID providers support PKCE and do not list it. It still sends `code_challenge`.
+10. The library keeps the previous refresh token valid until the new one is used, so that a client can retry a refresh whose response was lost. Documented, and open upstream for public clients as [cloudflare/workers-oauth-provider#43](https://github.com/cloudflare/workers-oauth-provider/issues/43).
 
 ## Adding a server
 

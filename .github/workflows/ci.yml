@@ -216,6 +216,58 @@ jobs:
           EXPECT: ${{ matrix.expect }}
         run: e2e/fastmcp.sh
 
+  e2e-mcp-sdk:
+    name: e2e (MCP ${{ matrix.sdk }} SDK)
+    strategy:
+      fail-fast: false
+      matrix:
+        sdk: [python, typescript]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - if: matrix.sdk == 'python'
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - if: matrix.sdk == 'typescript'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Build
+        run: go build -o mustbreak .
+
+      - name: Run against the MCP ${{ matrix.sdk }} SDK
+        env:
+          SDK: ${{ matrix.sdk }}
+        run: e2e/mcp-sdk.sh "$SDK"
+
+  e2e-workers-oauth-provider:
+    name: e2e (workers-oauth-provider)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Build
+        run: go build -o mustbreak .
+
+      - name: Run against workers-oauth-provider
+        run: e2e/workers-oauth-provider.sh
+
   e2e-pdp:
     name: e2e (${{ matrix.name }})
     # AuthZEN PDPs, pinned by digest.

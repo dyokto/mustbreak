@@ -5,3 +5,4 @@ coverage.out
 /bin/
 demo/.render-*.tape
 .e2e/
+/e2e/*/node_modules/
